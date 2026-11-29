@@ -1,0 +1,17 @@
+<s:Envelope
+		xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"
+		s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+	<s:Body>
+		<u:GetMediaInfoResponse xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+			<NrTracks>1</NrTracks>
+			<MediaDuration>0:00:00</MediaDuration>
+			<CurrentURI>http://radiostreaming.ert.gr/ert-zeppelin</CurrentURI>
+			<CurrentURIMetaData>&lt;DIDL-Lite xmlns=&quot;urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/&quot; xmlns:dc=&quot;http://purl.org/dc/elements/1.1/&quot; xmlns:upnp=&quot;urn:schemas-upnp-org:metadata-1-0/upnp/&quot;&gt;&lt;item id=&quot;1&quot; parentID=&quot;0&quot; restricted=&quot;1&quot;&gt;&lt;dc:title&gt;Zeppelin&lt;/dc:title&gt;&lt;upnp:class&gt;object.item.audioItem.musicTrack&lt;/upnp:class&gt;&lt;res protocolInfo=&quot;http-get:*:audio/mpeg:DLNA.ORG_PN=MP3&quot;&gt;http://radiostreaming.ert.gr/ert-zeppelin&lt;/res&gt;&lt;/item&gt;&lt;/DIDL-Lite&gt;</CurrentURIMetaData>
+			<NextURI></NextURI>
+			<NextURIMetaData></NextURIMetaData>
+			<PlayMedium>NETWORK</PlayMedium>
+			<RecordMedium>NOT_IMPLEMENTED</RecordMedium>
+			<WriteStatus>NOT_IMPLEMENTED</WriteStatus>
+		</u:GetMediaInfoResponse>
+	</s:Body>
+</s:Envelope>
