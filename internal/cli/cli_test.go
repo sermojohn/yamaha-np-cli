@@ -95,7 +95,9 @@ func (f *fakeRecv) sent(substr string) []string {
 
 const putOK = `<YAMAHA_AV rsp="PUT" RC="0"></YAMAHA_AV>`
 
-func ync(rc, inner string) string { return `<YAMAHA_AV rsp="GET" RC="` + rc + `">` + inner + `</YAMAHA_AV>` }
+func ync(rc, inner string) string {
+	return `<YAMAHA_AV rsp="GET" RC="` + rc + `">` + inner + `</YAMAHA_AV>`
+}
 
 func inputReply(in string) string {
 	return ync("0", "<Main_Zone><Input><Input_Sel>"+in+"</Input_Sel></Input></Main_Zone>")

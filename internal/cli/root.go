@@ -91,15 +91,11 @@ func newRoot(a *app) *cobra.Command {
 
 	root.AddCommand(
 		a.statusCmd(), a.powerCmd(), a.volumeCmd(), a.muteCmd(), a.inputCmd(),
+		a.tunerCmd(), a.menuCmd(), a.streamCmd(), a.systemCmd(), a.rawCmd(),
 	)
-	for _, c := range a.moreCommands() {
-		root.AddCommand(c)
-	}
+	root.AddCommand(a.playbackCmds()...)
 	return root
 }
-
-// moreCommands is extended by the other command files.
-func (a *app) moreCommands() []*cobra.Command { return nil }
 
 // client builds the receiver client from the global flags.
 func (a *app) client() (*rn301.Client, error) {
