@@ -144,7 +144,19 @@ func parseInt(s, what string) (int, error) {
 
 // group makes a parent command that only holds subcommands.
 func group(use, short, long, example string, subs ...*cobra.Command) *cobra.Command {
-	c := &cobra.Command{Use: use, Short: short, Long: long, Example: example, Args: args(cobra.NoArgs)}
+	c := &cobra.Command{Use: use, Short: short, Long: long, Example: example}
 	c.AddCommand(subs...)
+	// Without RunE cobra prints help and exits 0 for a mistyped subcommand.
+	c.RunE = func(cmd *cobra.Command, argv []string) error {
+		if len(argv) == 0 {
+			return cmd.Help()
+		}
+		var names []string
+		for _, sc := range cmd.Commands() {
+			names = append(names, sc.Name())
+		}
+		return &rn301.Error{Kind: rn301.KindUsage, Msg: "unknown command " + strconv.Quote(argv[0]) + " for " +
+			strconv.Quote(cmd.CommandPath()) + "; valid: " + strings.Join(names, ", ")}
+	}
 	return c
 }

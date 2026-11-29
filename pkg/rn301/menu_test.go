@@ -73,6 +73,7 @@ func TestMenuSelect(t *testing.T) {
 	f := newFake(t)
 	f.on(netListGet, 200, fixture(t, "netradio_list_page2.xml"))
 	f.on(`cmd="PUT"`, 200, putOK)
+	f.on("<Input_Sel>GetParam", 200, inputReply("NET RADIO"))
 	c := f.client()
 	if _, err := c.MenuSelect(context.Background(), "netradio", 11); err != nil {
 		t.Fatal(err)
@@ -97,6 +98,7 @@ func TestMenuJumpResend(t *testing.T) {
 	p1, p2 := page1of12(t), fixture(t, "netradio_list_page2.xml")
 	f.seq(netListGet, ok(p1), ok(p1), ok(p1), ok(p2))
 	f.on(`cmd="PUT"`, 200, putOK)
+	f.on("<Input_Sel>GetParam", 200, inputReply("NET RADIO"))
 	p, err := f.client().MenuJump(context.Background(), "netradio", 10)
 	if err != nil {
 		t.Fatal(err)
@@ -113,6 +115,7 @@ func TestMenuOpenBack(t *testing.T) {
 	f := newFake(t)
 	f.on(netListGet, 200, fixture(t, "netradio_list_page2.xml"))
 	f.on(`cmd="PUT"`, 200, putOK)
+	f.on("<Input_Sel>GetParam", 200, inputReply("NET RADIO"))
 	c := f.client()
 	if _, err := c.MenuOpen(context.Background(), "netradio", 2); err != nil {
 		t.Fatal(err)

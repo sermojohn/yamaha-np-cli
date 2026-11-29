@@ -54,10 +54,10 @@ func TestTunerPresets(t *testing.T) {
 	if len(ps) != 39 {
 		t.Fatalf("len = %d, want 39", len(ps))
 	}
-	if want := (Preset{1, "FM", 87.9, "MHz"}); ps[0] != want {
+	if want := (Preset{1, "FM", 87.9, "MHz", ""}); ps[0] != want {
 		t.Errorf("ps[0] = %+v", ps[0])
 	}
-	if want := (Preset{22, "FM", 102.8, "MHz"}); ps[21] != want {
+	if want := (Preset{22, "FM", 102.8, "MHz", ""}); ps[21] != want {
 		t.Errorf("ps[21] = %+v", ps[21])
 	}
 	if !strings.Contains(f.requests()[0].Body, "<Tuner><Play_Control><Preset><Preset_Sel_Item>GetParam</Preset_Sel_Item></Preset></Play_Control></Tuner>") {

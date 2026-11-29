@@ -14,7 +14,8 @@ func (a *app) playbackCmds() []*cobra.Command {
 		var src string
 		c := a.leaf(use, short,
 			short+` on the current input (NET RADIO, SERVER, Spotify or AirPlay),
-or on --source. Sends Playback "`+string(act)+`". [HA]`,
+or on --source, which must be the current input (the receiver ignores
+commands for an inactive source). Sends Playback "`+string(act)+`". [HA]`,
 			"  yamaha-np "+use+"\n  yamaha-np "+use+" --source spotify", cobra.NoArgs,
 			func(ctx context.Context, c *rn301.Client, _ []string) (any, error) {
 				return nil, c.Playback(ctx, src, act)

@@ -86,13 +86,44 @@ type listInfoReply struct {
 	} `xml:",any"`
 }
 
-// MenuList reads the menu page currently shown (one request, no waiting).
+// MenuList reads the menu page currently shown, waiting until the menu is
+// Ready (a Busy menu shows stale lines).
 func (c *Client) MenuList(ctx context.Context, source string) (*MenuPage, error) {
 	tag, err := c.MenuSource(ctx, source)
 	if err != nil {
 		return nil, err
 	}
-	return c.menuList(ctx, tag)
+	return c.waitReady(ctx, tag)
+}
+
+// activeMenu resolves source for a command that changes the menu: an
+// explicit source must also be the current input, because the receiver
+// accepts menu commands for an inactive source and ignores them.
+func (c *Client) activeMenu(ctx context.Context, source string) (string, error) {
+	tag, err := c.MenuSource(ctx, source)
+	if err != nil || source == "" {
+		return tag, err // "" already resolved from the current input
+	}
+	in, err := c.Input(ctx)
+	if err != nil {
+		return "", err
+	}
+	if cur, _ := SourceTag(in); cur != tag {
+		return "", errorf(KindUnsupported, "input is %s, not %s; select it first (input set)", in, tag)
+	}
+	return tag, nil
+}
+
+// putAndWait sends a menu PUT, waits one poll so the receiver has started
+// the change, then waits until the menu is Ready again.
+func (c *Client) putAndWait(ctx context.Context, tag, inner string) (*MenuPage, error) {
+	if _, err := c.Put(ctx, listPut(tag, inner)); err != nil {
+		return nil, err
+	}
+	if err := c.sleep(ctx, menuPoll); err != nil {
+		return nil, err
+	}
+	return c.waitReady(ctx, tag)
 }
 
 func (c *Client) menuList(ctx context.Context, tag string) (*MenuPage, error) {
@@ -162,7 +193,7 @@ func listPut(tag, inner string) string {
 // MenuJump moves to absolute line n of the list (the page holding it). The
 // receiver occasionally ignores a jump; it is resent once after 2 s.
 func (c *Client) MenuJump(ctx context.Context, source string, n int) (*MenuPage, error) {
-	tag, err := c.MenuSource(ctx, source)
+	tag, err := c.activeMenu(ctx, source)
 	if err != nil {
 		return nil, err
 	}
@@ -177,11 +208,8 @@ func (c *Client) jump(ctx context.Context, tag string, n int) (*MenuPage, error)
 	if n < 1 || n > p.MaxLine {
 		return nil, usageErr("line must be 1-%d, got %d", p.MaxLine, n)
 	}
-	put := listPut(tag, "<Jump_Line>"+itoa(n)+"</Jump_Line>")
-	if _, err := c.Put(ctx, put); err != nil {
-		return nil, err
-	}
-	if p, err = c.waitReady(ctx, tag); err != nil || c.noWait || pageStart(p.CurrentLine) == pageStart(n) {
+	put := "<Jump_Line>" + itoa(n) + "</Jump_Line>"
+	if p, err = c.putAndWait(ctx, tag, put); err != nil || c.noWait || pageStart(p.CurrentLine) == pageStart(n) {
 		return p, err
 	}
 	if err := c.sleep(ctx, jumpResendWait); err != nil {
@@ -190,10 +218,7 @@ func (c *Client) jump(ctx context.Context, tag string, n int) (*MenuPage, error)
 	if p, err = c.waitReady(ctx, tag); err != nil || pageStart(p.CurrentLine) == pageStart(n) {
 		return p, err
 	}
-	if _, err := c.Put(ctx, put); err != nil {
-		return nil, err
-	}
-	if p, err = c.waitReady(ctx, tag); err != nil {
+	if p, err = c.putAndWait(ctx, tag, put); err != nil {
 		return nil, err
 	}
 	if pageStart(p.CurrentLine) != pageStart(n) {
@@ -205,7 +230,7 @@ func (c *Client) jump(ctx context.Context, tag string, n int) (*MenuPage, error)
 // MenuSelect opens or plays absolute item n of the list: jump to its page,
 // then select its line. [HA]
 func (c *Client) MenuSelect(ctx context.Context, source string, n int) (*MenuPage, error) {
-	tag, err := c.MenuSource(ctx, source)
+	tag, err := c.activeMenu(ctx, source)
 	if err != nil {
 		return nil, err
 	}
@@ -220,7 +245,7 @@ func (c *Client) MenuOpen(ctx context.Context, source string, line int) (*MenuPa
 	if line < 1 || line > menuPageSize {
 		return nil, usageErr("line must be 1-8, got %d", line)
 	}
-	tag, err := c.MenuSource(ctx, source)
+	tag, err := c.activeMenu(ctx, source)
 	if err != nil {
 		return nil, err
 	}
@@ -231,23 +256,17 @@ func (c *Client) MenuOpen(ctx context.Context, source string, line int) (*MenuPa
 }
 
 func (c *Client) directSel(ctx context.Context, tag string, line int) (*MenuPage, error) {
-	if _, err := c.Put(ctx, listPut(tag, "<Direct_Sel>Line_"+itoa(line)+"</Direct_Sel>")); err != nil {
-		return nil, err
-	}
-	return c.waitReady(ctx, tag)
+	return c.putAndWait(ctx, tag, "<Direct_Sel>Line_"+itoa(line)+"</Direct_Sel>")
 }
 
 // MenuBack goes up one menu level. [HA]
 func (c *Client) MenuBack(ctx context.Context, source string) (*MenuPage, error) {
-	tag, err := c.MenuSource(ctx, source)
+	tag, err := c.activeMenu(ctx, source)
 	if err != nil {
 		return nil, err
 	}
 	if _, err := c.waitReady(ctx, tag); err != nil {
 		return nil, err
 	}
-	if _, err := c.Put(ctx, listPut(tag, "<Cursor>Return</Cursor>")); err != nil {
-		return nil, err
-	}
-	return c.waitReady(ctx, tag)
+	return c.putAndWait(ctx, tag, "<Cursor>Return</Cursor>")
 }

@@ -43,6 +43,7 @@ type Preset struct {
 	Band   string  `json:"band"`
 	Freq   float64 `json:"freq"`
 	Unit   string  `json:"unit"`
+	Name   string  `json:"name,omitempty"` // RDS station name, when the receiver stored one
 }
 
 // TunerConfig is the tuner's band ranges.
@@ -107,7 +108,7 @@ func (c *Client) TunerInfo(ctx context.Context) (*TunerInfo, error) {
 	return ti, nil
 }
 
-var presetTitle = regexp.MustCompile(`^(\d+) : (FM|AM) ([\d.]+) (MHz|kHz)$`)
+var presetTitle = regexp.MustCompile(`^(\d+) : (FM|AM) ([\d.]+) (MHz|kHz)(?:\s+(.*))?$`)
 
 // TunerPresets lists the stored presets.
 func (c *Client) TunerPresets(ctx context.Context) ([]Preset, error) {
@@ -132,9 +133,12 @@ func (c *Client) TunerPresets(ctx context.Context) ([]Preset, error) {
 		if m == nil {
 			continue // "No Preset" placeholder or unknown entry
 		}
-		n, _ := strconv.Atoi(m[1])
+		n, err := strconv.Atoi(strings.TrimSpace(it.Param))
+		if err != nil {
+			n, _ = strconv.Atoi(m[1])
+		}
 		f, _ := strconv.ParseFloat(m[3], 64)
-		out = append(out, Preset{Preset: n, Band: m[2], Freq: f, Unit: m[4]})
+		out = append(out, Preset{Preset: n, Band: m[2], Freq: f, Unit: m[4], Name: strings.TrimSpace(m[5])})
 	}
 	return out, nil
 }

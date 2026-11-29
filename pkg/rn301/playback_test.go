@@ -73,6 +73,7 @@ func TestNowPlayingNetRadioRepairsText(t *testing.T) {
 func TestPlayback(t *testing.T) {
 	f := newFake(t)
 	f.on(`cmd="PUT"`, 200, putOK)
+	f.seq("<Input_Sel>GetParam", ok(inputReply("NET RADIO")), ok(inputReply("Spotify")))
 	c := f.client()
 	if err := c.Playback(context.Background(), "NET_RADIO", ActionPlay); err != nil {
 		t.Fatal(err)
@@ -87,8 +88,8 @@ func TestPlayback(t *testing.T) {
 		t.Error("no Spotify skip")
 	}
 	mustKind(t, c.Playback(context.Background(), "tuner", ActionPlay), KindUnsupported)
-	if n := len(f.requests()); n != 2 {
-		t.Errorf("requests = %d", n)
+	if n := len(f.bodies(`cmd="PUT"`)); n != 2 {
+		t.Errorf("PUTs = %d", n)
 	}
 }
 

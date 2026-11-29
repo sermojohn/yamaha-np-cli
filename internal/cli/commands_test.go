@@ -76,6 +76,7 @@ func TestNextUsesCurrentInput(t *testing.T) {
 	if code != 0 || out != `{"ok":true}`+"\n" || len(f.sent("<SERVER><Play_Control><Playback>Skip Fwd</Playback></Play_Control></SERVER>")) != 1 {
 		t.Errorf("code %d out %q err %q", code, out, errs)
 	}
+	f.on("<Input_Sel>GetParam", 200, inputReply("Spotify"))
 	if _, errs, code := runCLI(t, f, "pause", "--source", "spotify"); code != 0 || len(f.sent("<Spotify><Play_Control><Playback>Pause</Playback>")) != 1 {
 		t.Errorf("pause: code %d err %q", code, errs)
 	}
@@ -111,6 +112,7 @@ func TestMenuSelectCLI(t *testing.T) {
 	f := newRecv(t)
 	f.on("<NET_RADIO><List_Info>GetParam", 200, fixture(t, "netradio_list_page2.xml"))
 	f.on(`cmd="PUT"`, 200, putOK)
+	f.on("<Input_Sel>GetParam", 200, inputReply("NET RADIO"))
 	out, errs, code := runCLI(t, f, "menu", "select", "11", "--source", "netradio")
 	if code != 0 || !strings.HasPrefix(out, `{"source":"NET_RADIO","status":"Ready"`) {
 		t.Errorf("code %d out %q err %q", code, out, errs)

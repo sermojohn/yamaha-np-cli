@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // sourceTags maps Input_Sel values to the element used for that source's
@@ -150,16 +151,62 @@ const (
 
 // Playback sends a transport command to source ("" = current input). The
 // tuner has no transport. [HA]
+//
+// An explicit source must be the current input: the receiver accepts
+// commands for an inactive source and ignores them. On SERVER, Play is
+// verified, because the receiver ignores Play after Stop.
 func (c *Client) Playback(ctx context.Context, source string, a PlaybackAction) error {
-	tag, err := c.resolveSource(ctx, source)
+	tag, err := c.activeSource(ctx, source)
 	if err != nil {
 		return err
 	}
 	if tag == "Tuner" {
 		return errorf(KindUnsupported, "the tuner has no play/pause/skip; use tuner preset or tuner seek")
 	}
-	_, err = c.Put(ctx, "<"+tag+"><Play_Control><Playback>"+string(a)+"</Playback></Play_Control></"+tag+">")
-	return err
+	if _, err = c.Put(ctx, "<"+tag+"><Play_Control><Playback>"+string(a)+"</Playback></Play_Control></"+tag+">"); err != nil {
+		return err
+	}
+	if a != ActionPlay || tag != "SERVER" || c.noWait {
+		return nil
+	}
+	if err := c.sleep(ctx, playVerifyWait); err != nil {
+		return err
+	}
+	np, err := c.NowPlaying(ctx, tag)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(np.Playback, "Play") {
+		return errorf(KindUnsupported, "receiver ignored Play (state %s); after Stop on SERVER, select the track again with menu select", np.Playback)
+	}
+	return nil
+}
+
+// playVerifyWait outlasts the ~0.1 s in which Play_Info still shows the old state.
+const playVerifyWait = 250 * time.Millisecond
+
+// activeSource is resolveSource that also requires an explicit source to be
+// the current input.
+func (c *Client) activeSource(ctx context.Context, source string) (string, error) {
+	in, err := c.Input(ctx)
+	if err != nil {
+		return "", err
+	}
+	cur, found := SourceTag(in)
+	if source == "" {
+		if !found {
+			return "", errorf(KindUnsupported, "input %s has no playback controls", in)
+		}
+		return cur, nil
+	}
+	tag, err := NormalizeSource(source)
+	if err != nil {
+		return "", err
+	}
+	if tag != cur {
+		return "", errorf(KindUnsupported, "input is %s, not %s; select it first (input set)", in, tag)
+	}
+	return tag, nil
 }
 
 // SetShuffle turns media-server shuffle on or off. [HA]
