@@ -9,7 +9,7 @@ import (
 // numVal is the receiver's fixed-point number: Val × 10^-Exp, plus a unit.
 type numVal struct {
 	Val  string `xml:"Val"`
-	Exp  int    `xml:"Exp"`
+	Exp  string `xml:"Exp"`
 	Unit string `xml:"Unit"`
 }
 
@@ -20,7 +20,8 @@ func (n numVal) value() (float64, bool) {
 	if err != nil {
 		return 0, false
 	}
-	return fixedPoint(v, n.Exp), true
+	exp, _ := strconv.Atoi(strings.TrimSpace(n.Exp))
+	return fixedPoint(v, exp), true
 }
 
 // fixedPoint converts Val/Exp, e.g. (10280, 2) → 102.8.
