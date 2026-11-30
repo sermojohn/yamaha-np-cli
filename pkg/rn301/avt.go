@@ -95,16 +95,25 @@ func (c *Client) withMedia(ctx context.Context, state, status string) (*StreamSt
 	return &StreamState{State: state, Status: status, URI: uri, Title: title}, nil
 }
 
+// CheckStreamURL returns a usage error unless url is one the receiver can
+// play: plain http:// (it cannot do HTTPS).
+func CheckStreamURL(url string) error {
+	if strings.HasPrefix(strings.ToLower(url), "https://") {
+		return usageErr("the receiver cannot play https streams (UPnP 600); use the http:// URL")
+	}
+	if !strings.HasPrefix(strings.ToLower(url), "http://") {
+		return usageErr("stream URL must start with http://, got %q", url)
+	}
+	return nil
+}
+
 // PlayStream plays an internet radio URL (MP3/WMA over plain http) through
 // the receiver's UPnP renderer: power on if needed, switch input to SERVER,
 // hand over the URL with DIDL-Lite metadata, play, and wait up to 15 s for
 // PLAYING. The title shows on the receiver as the song name (default "Stream").
 func (c *Client) PlayStream(ctx context.Context, url, title string) (*StreamState, error) {
-	if strings.HasPrefix(strings.ToLower(url), "https://") {
-		return nil, usageErr("the receiver cannot play https streams (UPnP 600); use the http:// URL")
-	}
-	if !strings.HasPrefix(strings.ToLower(url), "http://") {
-		return nil, usageErr("stream URL must start with http://, got %q", url)
+	if err := CheckStreamURL(url); err != nil {
+		return nil, err
 	}
 	if title == "" {
 		title = "Stream"

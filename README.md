@@ -4,8 +4,7 @@ This is a reference (not official) CLI for Yamaha N-R301 Network Player. It can 
 The receiver's HTTP control API (YNC XML), which this CLI implements, is documented in [docs/yamaha-rn301-api.md](docs/yamaha-rn301-api.md).
 
 <p align="center">
-  <img src="public/images/r-n301-black.jpg" alt="Yamaha R-N301, black" width="45%">
-  <img src="public/images/r-n301-silver.jpg" alt="Yamaha R-N301, silver" width="45%">
+  <img src="public/images/r-n301-silver.jpg" alt="Yamaha R-N301, silver" width="60%">
 </p>
 
 ## Install
@@ -18,12 +17,31 @@ Or build from a checkout: `go build -o yamaha-np ./cmd/yamaha-np`.
 
 ## Usage
 
-Give the receiver's IP with `--host`, or set it once in `YAMAHA_HOST`:
+Give the receiver's IP with `--host` once. It is saved in the config file,
+so later commands need no address:
 
 ```bash
 yamaha-np --host 192.168.1.15 status
-export YAMAHA_HOST=192.168.1.15
 yamaha-np status
+```
+
+The address is taken from `--host`, then `YAMAHA_HOST`, then the saved host.
+A `--host` is saved only when the command reached the receiver (an
+unreachable address is not saved); `YAMAHA_HOST` is never saved.
+
+### Config file
+
+`$YAMAHA_NP_CONFIG`, or `yamaha-np/config.json` in the user config directory
+(`~/Library/Application Support` on macOS, `~/.config` on Linux).
+`yamaha-np config show` prints its path and content:
+
+```json
+{
+  "host": "192.168.1.15",
+  "stations": [
+    {"name": "Zeppelin", "url": "http://radiostreaming.ert.gr/ert-zeppelin"}
+  ]
+}
 ```
 
 Every command and subcommand has a help page: `yamaha-np --help`,
@@ -71,6 +89,9 @@ Global flags: `--host`, `--timeout` (per request, default `5s`), `--pretty`
 | `stream play <URL> [--title T]`, `stream stop`, `stream state` | Play an http MP3/WMA URL via UPnP |
 | `system info`, `system network-standby` | Model, serial, firmware; Network Standby |
 | `raw get\|put '<xml-fragment>'` | Send any YNC fragment |
+| `station list\|add <name> <URL>\|remove <name>` | Saved network stations (http stream URLs) in the config file; no receiver needed |
+| `station play <name>` | Play a saved station (same as `stream play <URL> --title <name>`) |
+| `config show` | Config file path, saved host and stations |
 
 Commands marked [HA] in their help come from the Home Assistant R-N301
 integration and have not been verified on a real receiver yet.
@@ -87,6 +108,13 @@ Play an internet radio stream:
 
 ```bash
 yamaha-np stream play 'http://antares.dribbcast.com/proxy/kiss961?mp=/stream' --title 'KISS FM 96.1'
+```
+
+Save it as a station and play it by name (names match case-insensitively):
+
+```bash
+yamaha-np station add 'KISS FM' 'http://antares.dribbcast.com/proxy/kiss961?mp=/stream'
+yamaha-np station play 'kiss fm'
 ```
 
 ## As a Go library

@@ -130,6 +130,14 @@ func runCLI(t *testing.T, f *fakeRecv, args ...string) (stdout, stderr string, c
 
 func runEnv(t *testing.T, env map[string]string, args ...string) (string, string, int) {
 	t.Helper()
+	e := map[string]string{
+		// Never touch the real config file.
+		"YAMAHA_NP_CONFIG": filepath.Join(t.TempDir(), "config.json"),
+	}
+	for k, v := range env {
+		e[k] = v
+	}
+	env = e
 	var out, errb bytes.Buffer
 	code := run(args, &out, &errb, func(k string) string { return env[k] })
 	return out.String(), errb.String(), code

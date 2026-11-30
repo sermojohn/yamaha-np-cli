@@ -30,7 +30,10 @@ the receiver logic lives in an importable Go package, separate from the CLI.
 - Human-friendly table/text output. JSON only.
 - Multi-zone, other Yamaha models, AM band tuning, HTTPS.
 - A daemon, TUI or interactive mode.
-- Persistent config file (env var is enough for now).
+- Config beyond the last host and saved stations. The config file
+  (`$YAMAHA_NP_CONFIG` or `<user config dir>/yamaha-np/config.json`) holds
+  only the last `--host` that reached the receiver and named http stream
+  stations (`station list|add|remove|play`, `config show`).
 
 ## Anti-goals
 
