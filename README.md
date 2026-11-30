@@ -3,6 +3,11 @@ This is a reference (not official) CLI for Yamaha N-R301 Network Player. It can 
 
 The receiver's HTTP control API (YNC XML), which this CLI implements, is documented in [docs/yamaha-rn301-api.md](docs/yamaha-rn301-api.md).
 
+<p align="center">
+  <img src="public/images/r-n301-black.jpg" alt="Yamaha R-N301, black" width="45%">
+  <img src="public/images/r-n301-silver.jpg" alt="Yamaha R-N301, silver" width="45%">
+</p>
+
 ## Install
 
 ```bash
