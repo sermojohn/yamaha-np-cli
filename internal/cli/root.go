@@ -58,7 +58,7 @@ its HTTP control API (YNC XML) and its UPnP stream renderer.
 The receiver's address comes from --host, the YAMAHA_HOST environment
 variable, or the config file, in that order. A --host that reaches the
 receiver is saved in the config file, so later commands need no address.
-The config file also holds named stream stations (see "station"); its path is
+The config file also holds named stream stations (see "stream"); its path is
 $YAMAHA_NP_CONFIG or the user config directory (see "config show").
 
 Every command prints JSON on stdout; set commands print {"ok":true}.
@@ -101,7 +101,7 @@ func newRoot(a *app) *cobra.Command {
 	root.AddCommand(
 		a.statusCmd(), a.powerCmd(), a.volumeCmd(), a.muteCmd(), a.inputCmd(),
 		a.tunerCmd(), a.menuCmd(), a.streamCmd(), a.systemCmd(), a.rawCmd(),
-		a.stationCmd(), a.configCmd(),
+		a.configCmd(),
 	)
 	root.AddCommand(a.playbackCmds()...)
 	return root

@@ -92,32 +92,32 @@ func TestEnvHostNotRemembered(t *testing.T) {
 	}
 }
 
-func TestStationCRUD(t *testing.T) {
+func TestStreamStations(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.json")
-	out, errs, code := runCfg(t, nil, p, "station", "list")
+	out, errs, code := runCfg(t, nil, p, "stream", "list")
 	if code != 0 || out != `{"stations":[]}`+"\n" {
 		t.Fatalf("empty list: %d %q %q", code, out, errs)
 	}
-	if _, errs, code := runCfg(t, nil, p, "station", "add", "Zep", "https://x/s"); code != 2 || errJSON(t, errs)["code"] != "usage" {
+	if _, errs, code := runCfg(t, nil, p, "stream", "add", "Zep", "https://x/s"); code != 2 || errJSON(t, errs)["code"] != "usage" {
 		t.Errorf("https accepted: %d %q", code, errs)
 	}
-	if out, _, code := runCfg(t, nil, p, "station", "add", "Zep", "http://x/old"); code != 0 || out != `{"ok":true,"replaced":false}`+"\n" {
+	if out, _, code := runCfg(t, nil, p, "stream", "add", "Zep", "http://x/old"); code != 0 || out != `{"ok":true,"replaced":false}`+"\n" {
 		t.Errorf("add: %d %q", code, out)
 	}
-	if out, _, code := runCfg(t, nil, p, "station", "add", "Zeppelin", "http://radiostreaming.ert.gr/ert-zeppelin"); code != 0 || !strings.Contains(out, `"replaced":false`) {
+	if out, _, code := runCfg(t, nil, p, "stream", "add", "Zeppelin", "http://radiostreaming.ert.gr/ert-zeppelin"); code != 0 || !strings.Contains(out, `"replaced":false`) {
 		t.Errorf("add 2: %d %q", code, out)
 	}
-	if out, _, code := runCfg(t, nil, p, "station", "add", "zep", "http://x/new"); code != 0 || !strings.Contains(out, `"replaced":true`) {
+	if out, _, code := runCfg(t, nil, p, "stream", "add", "zep", "http://x/new"); code != 0 || !strings.Contains(out, `"replaced":true`) {
 		t.Errorf("replace: %d %q", code, out)
 	}
-	out, _, _ = runCfg(t, nil, p, "station", "list")
+	out, _, _ = runCfg(t, nil, p, "stream", "list")
 	if out != `{"stations":[{"name":"zep","url":"http://x/new"},{"name":"Zeppelin","url":"http://radiostreaming.ert.gr/ert-zeppelin"}]}`+"\n" {
 		t.Errorf("list: %q", out)
 	}
-	if _, _, code := runCfg(t, nil, p, "station", "rm", "ZEP"); code != 0 {
+	if _, _, code := runCfg(t, nil, p, "stream", "rm", "ZEP"); code != 0 {
 		t.Errorf("remove: %d", code)
 	}
-	_, errs, code = runCfg(t, nil, p, "station", "remove", "zep")
+	_, errs, code = runCfg(t, nil, p, "stream", "remove", "zep")
 	if code != 2 || !strings.Contains(errs, "saved: Zeppelin") {
 		t.Errorf("remove missing: %d %q", code, errs)
 	}
@@ -127,11 +127,11 @@ func TestStationCRUD(t *testing.T) {
 	}
 }
 
-func TestStationPlay(t *testing.T) {
+func TestStreamPlayStation(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.json")
 	os.WriteFile(p, []byte(`{"host":"192.0.2.1","stations":[{"name":"Zeppelin","url":"http://radiostreaming.ert.gr/ert-zeppelin"}]}`), 0o644)
 	f := newRecv(t)
-	if _, errs, code := runCfg(t, f, p, "station", "play", "nope"); code != 2 || !strings.Contains(errs, "saved: Zeppelin") {
+	if _, errs, code := runCfg(t, f, p, "stream", "play", "nope"); code != 2 || !strings.Contains(errs, "saved: Zeppelin") {
 		t.Errorf("unknown: %d %q", code, errs)
 	}
 	f.on("Basic_Status", 200, fixture(t, "basic_status.xml"))
@@ -140,7 +140,7 @@ func TestStationPlay(t *testing.T) {
 	f.on("u:Play ", 200, "<ok/>")
 	f.on("u:GetTransportInfo", 200, fixture(t, "avt_transport_info.xml"))
 	f.on("u:GetMediaInfo", 200, fixture(t, "avt_media_info.xml"))
-	out, errs, code := runCfg(t, f, p, "station", "play", "zeppelin")
+	out, errs, code := runCfg(t, f, p, "stream", "play", "zeppelin")
 	if code != 0 || !strings.Contains(out, `"state":"PLAYING"`) {
 		t.Fatalf("play: %d %q %q", code, out, errs)
 	}
@@ -148,12 +148,34 @@ func TestStationPlay(t *testing.T) {
 	if len(sent) != 1 || !strings.Contains(sent[0], "http://radiostreaming.ert.gr/ert-zeppelin") || !strings.Contains(sent[0], "Zeppelin") {
 		t.Errorf("SetAVTransportURI: %q", sent)
 	}
+	if _, errs, code := runCfg(t, f, p, "stream", "play", "zeppelin", "--title", "Zep FM"); code != 0 {
+		t.Fatalf("play --title: %d %q", code, errs)
+	}
+	if sent := f.sent("u:SetAVTransportURI"); len(sent) != 2 || !strings.Contains(sent[1], "Zep FM") {
+		t.Errorf("--title not used: %q", sent)
+	}
+	if _, errs, code := runCfg(t, f, p, "stream", "play", "http://x/s"); code != 0 {
+		t.Fatalf("play URL: %d %q", code, errs)
+	}
+	if sent := f.sent("u:SetAVTransportURI"); len(sent) != 3 || !strings.Contains(sent[2], "http://x/s") || !strings.Contains(sent[2], "Stream") {
+		t.Errorf("URL play: %q", sent)
+	}
+}
+
+func TestStreamAddRejectsURLName(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "config.json")
+	if _, errs, code := runCfg(t, nil, p, "stream", "add", "http://a", "http://x/s"); code != 2 || !strings.Contains(errs, "://") {
+		t.Errorf("%d %q", code, errs)
+	}
+	if _, _, code := runCfg(t, nil, p, "station", "list"); code != 2 {
+		t.Errorf("station command still exists: %d", code)
+	}
 }
 
 func TestInvalidConfigFile(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.json")
 	os.WriteFile(p, []byte("{"), 0o644)
-	_, errs, code := runCfg(t, nil, p, "station", "list")
+	_, errs, code := runCfg(t, nil, p, "stream", "list")
 	if code != 2 || !strings.Contains(errJSON(t, errs)["error"].(string), "not valid JSON") {
 		t.Errorf("%d %q", code, errs)
 	}

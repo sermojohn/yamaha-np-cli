@@ -91,11 +91,10 @@ Global flags: `--host`, `--timeout` (per request, default `5s`), `--pretty`
 | `nowplaying [--source S]` | What is playing |
 | `shuffle on\|off`, `repeat off\|one\|all` | Media server (SERVER) only |
 | `menu list\|jump <N>\|select <N>\|open <1-8>\|back` | Browse NET RADIO / SERVER menus |
-| `stream play <URL> [--title T]`, `stream stop`, `stream state` | Play an http MP3/WMA URL via UPnP |
+| `stream play <URL\|name> [--title T]`, `stream stop`, `stream state` | Play an http MP3/WMA URL or a saved station via UPnP; an argument containing `://` is a URL, anything else a station name |
 | `system info`, `system network-standby` | Model, serial, firmware; Network Standby |
 | `raw get\|put '<xml-fragment>'` | Send any YNC fragment |
-| `station list\|add <name> <URL>\|remove <name>` | Saved network stations (http stream URLs) in the config file; no receiver needed |
-| `station play <name>` | Play a saved station (same as `stream play <URL> --title <name>`) |
+| `stream list\|add <name> <URL>\|remove <name>` | Saved network stations (http stream URLs) in the config file; no receiver needed |
 | `config show` | Config file path, saved host, stations and tuner local store |
 
 Commands marked [HA] in their help come from the Home Assistant R-N301
@@ -118,8 +117,8 @@ yamaha-np stream play 'http://antares.dribbcast.com/proxy/kiss961?mp=/stream' --
 Save it as a station and play it by name (names match case-insensitively):
 
 ```bash
-yamaha-np station add 'KISS FM' 'http://antares.dribbcast.com/proxy/kiss961?mp=/stream'
-yamaha-np station play 'kiss fm'
+yamaha-np stream add 'KISS FM' 'http://antares.dribbcast.com/proxy/kiss961?mp=/stream'
+yamaha-np stream play 'kiss fm'
 ```
 
 Store an FM frequency under a name and tune to it later:
