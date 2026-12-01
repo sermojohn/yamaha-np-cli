@@ -40,6 +40,9 @@ unreachable address is not saved); `YAMAHA_HOST` is never saved.
   "host": "192.168.1.15",
   "stations": [
     {"name": "Zeppelin", "url": "http://radiostreaming.ert.gr/ert-zeppelin"}
+  ],
+  "localstore": [
+    {"name": "ERA Sport", "freq": 101.8}
   ]
 }
 ```
@@ -82,6 +85,8 @@ Global flags: `--host`, `--timeout` (per request, default `5s`), `--pretty`
 | `tuner info\|presets\|config` | Tuner state, stored presets, band ranges |
 | `tuner preset <1-39\|next\|prev>` | Needs input TUNER, or `--switch` |
 | `tuner freq <MHz>`, `tuner step up\|down`, `tuner seek up\|down` | FM; seek waits until a station is found |
+| `tuner localstore list\|add <name> [MHz]\|remove <name>` | Named FM frequencies in the config file; `add` without MHz stores the current frequency |
+| `tuner localstore tune <name>` | Tune to a stored frequency; needs input TUNER, or `--switch` |
 | `play`, `pause`, `stop`, `next`, `prev` | Current input or `--source` |
 | `nowplaying [--source S]` | What is playing |
 | `shuffle on\|off`, `repeat off\|one\|all` | Media server (SERVER) only |
@@ -91,7 +96,7 @@ Global flags: `--host`, `--timeout` (per request, default `5s`), `--pretty`
 | `raw get\|put '<xml-fragment>'` | Send any YNC fragment |
 | `station list\|add <name> <URL>\|remove <name>` | Saved network stations (http stream URLs) in the config file; no receiver needed |
 | `station play <name>` | Play a saved station (same as `stream play <URL> --title <name>`) |
-| `config show` | Config file path, saved host and stations |
+| `config show` | Config file path, saved host, stations and tuner local store |
 
 Commands marked [HA] in their help come from the Home Assistant R-N301
 integration and have not been verified on a real receiver yet.
@@ -115,6 +120,13 @@ Save it as a station and play it by name (names match case-insensitively):
 ```bash
 yamaha-np station add 'KISS FM' 'http://antares.dribbcast.com/proxy/kiss961?mp=/stream'
 yamaha-np station play 'kiss fm'
+```
+
+Store an FM frequency under a name and tune to it later:
+
+```bash
+yamaha-np tuner localstore add 'ERA Sport' 101.8
+yamaha-np tuner localstore tune 'era sport' --switch
 ```
 
 ## As a Go library

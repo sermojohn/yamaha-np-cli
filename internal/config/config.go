@@ -1,5 +1,6 @@
 // Package config reads and writes the yamaha-np config file: the last
-// receiver address used and the user's named network (stream URL) stations.
+// receiver address used, the user's named network (stream URL) stations and
+// the user's named FM frequencies (the tuner local store).
 package config
 
 import (
@@ -17,8 +18,15 @@ const EnvPath = "YAMAHA_NP_CONFIG"
 
 // Config is the content of the config file.
 type Config struct {
-	Host     string    `json:"host,omitempty"`
-	Stations []Station `json:"stations"`
+	Host       string       `json:"host,omitempty"`
+	Stations   []Station    `json:"stations"`
+	LocalStore []LocalEntry `json:"localstore"`
+}
+
+// LocalEntry is a named FM frequency in MHz.
+type LocalEntry struct {
+	Name string  `json:"name"`
+	Freq float64 `json:"freq"`
 }
 
 // Station is a named internet radio stream URL.
@@ -44,7 +52,7 @@ func Path(getenv func(string) string) (string, error) {
 func Load(path string) (*Config, error) {
 	b, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return &Config{Stations: []Station{}}, nil
+		return &Config{Stations: []Station{}, LocalStore: []LocalEntry{}}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -55,6 +63,9 @@ func Load(path string) (*Config, error) {
 	}
 	if c.Stations == nil {
 		c.Stations = []Station{}
+	}
+	if c.LocalStore == nil {
+		c.LocalStore = []LocalEntry{}
 	}
 	return &c, nil
 }
@@ -122,6 +133,49 @@ func (c *Config) Names() []string {
 	out := make([]string, len(c.Stations))
 	for i, s := range c.Stations {
 		out[i] = s.Name
+	}
+	return out
+}
+
+// FindLocal returns the index of the local store entry called name
+// (case-insensitive), or -1.
+func (c *Config) FindLocal(name string) int {
+	for i, e := range c.LocalStore {
+		if strings.EqualFold(e.Name, name) {
+			return i
+		}
+	}
+	return -1
+}
+
+// SetLocal adds a local store entry or replaces the frequency of the one with
+// that name. It reports whether an existing entry was replaced.
+func (c *Config) SetLocal(name string, freq float64) (replaced bool) {
+	e := LocalEntry{Name: name, Freq: freq}
+	if i := c.FindLocal(name); i >= 0 {
+		c.LocalStore[i] = e
+		return true
+	}
+	c.LocalStore = append(c.LocalStore, e)
+	return false
+}
+
+// RemoveLocal removes the local store entry called name and reports whether
+// it existed.
+func (c *Config) RemoveLocal(name string) bool {
+	i := c.FindLocal(name)
+	if i < 0 {
+		return false
+	}
+	c.LocalStore = append(c.LocalStore[:i], c.LocalStore[i+1:]...)
+	return true
+}
+
+// LocalNames lists the local store entry names in order.
+func (c *Config) LocalNames() []string {
+	out := make([]string, len(c.LocalStore))
+	for i, e := range c.LocalStore {
+		out[i] = e.Name
 	}
 	return out
 }

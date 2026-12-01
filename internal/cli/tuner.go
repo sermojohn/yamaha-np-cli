@@ -96,9 +96,9 @@ preset (wrapping around). Prints {"ok":true,"preset":<n>}.`,
 		"Tune to an FM frequency in MHz, 87.50-108.00, rounded to the nearest 0.05 MHz.",
 		"  yamaha-np tuner freq 102.5", cobra.ExactArgs(1),
 		func(ctx context.Context, c *rn301.Client, argv []string) (any, error) {
-			mhz, err := strconv.ParseFloat(strings.TrimSpace(argv[0]), 64)
+			mhz, err := parseMHz(argv[0])
 			if err != nil {
-				return nil, &rn301.Error{Kind: rn301.KindUsage, Msg: "frequency must be a number in MHz, got " + strconv.Quote(argv[0])}
+				return nil, err
 			}
 			if err := needTuner(ctx, c); err != nil {
 				return nil, err
@@ -144,8 +144,11 @@ until the tuner reports the frequency. Prints {"ok":true,"tuner":<tuner info>}.`
 			return map[string]any{"ok": true, "tuner": ti}, nil
 		}))
 
+	localstore := a.localStoreCmd(withSwitch, needTuner)
+
 	return group("tuner", "FM/AM tuner: presets, frequency, seek",
-		"Read the tuner state and presets, select presets, tune, step and seek (FM).",
-		"  yamaha-np tuner info\n  yamaha-np tuner preset 22\n  yamaha-np tuner seek up",
-		info, presets, config, preset, freq, step, seek)
+		`Read the tuner state and presets, select presets, tune, step and seek (FM),
+and tune to named frequencies kept in the config file (localstore).`,
+		"  yamaha-np tuner info\n  yamaha-np tuner preset 22\n  yamaha-np tuner seek up\n  yamaha-np tuner localstore tune 'era sport'",
+		info, presets, config, preset, freq, step, seek, localstore)
 }

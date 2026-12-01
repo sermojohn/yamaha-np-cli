@@ -193,12 +193,32 @@ func fmPut(val string) string {
 
 // TuneFM tunes to an FM frequency in MHz, snapped to the nearest 0.05 MHz.
 func (c *Client) TuneFM(ctx context.Context, mhz float64) error {
+	v, err := fmValue(mhz)
+	if err != nil {
+		return err
+	}
+	_, err = c.Put(ctx, fmPut(itoa(v)))
+	return err
+}
+
+// fmValue rounds mhz to the nearest 0.05 MHz step, in units of 0.01 MHz,
+// and checks the FM range.
+func fmValue(mhz float64) (int, error) {
 	v := int(math.Round(mhz*100/fmStep)) * fmStep
 	if v < fmMin || v > fmMax {
-		return usageErr("FM frequency must be 87.50-108.00 MHz, got %.2f", mhz)
+		return 0, usageErr("FM frequency must be 87.50-108.00 MHz, got %.2f", mhz)
 	}
-	_, err := c.Put(ctx, fmPut(itoa(v)))
-	return err
+	return v, nil
+}
+
+// NormalizeFM rounds mhz to the nearest 0.05 MHz, as TuneFM does, and
+// returns a usage error when it is outside 87.50-108.00 MHz.
+func NormalizeFM(mhz float64) (float64, error) {
+	v, err := fmValue(mhz)
+	if err != nil {
+		return 0, err
+	}
+	return float64(v) / 100, nil
 }
 
 // StepFM moves one 0.05 MHz step up or down and returns the new state.

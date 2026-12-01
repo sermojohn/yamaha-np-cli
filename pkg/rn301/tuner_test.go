@@ -121,6 +121,18 @@ func TestTuneFM(t *testing.T) {
 	}
 }
 
+func TestNormalizeFM(t *testing.T) {
+	for in, want := range map[float64]float64{102.5: 102.5, 102.52: 102.5, 102.53: 102.55, 87.5: 87.5, 108: 108} {
+		if got, err := NormalizeFM(in); err != nil || got != want {
+			t.Errorf("%v: got %v %v, want %v", in, got, err, want)
+		}
+	}
+	for _, mhz := range []float64{87.4, 108.1} {
+		_, err := NormalizeFM(mhz)
+		mustKind(t, err, KindUsage)
+	}
+}
+
 func TestSeekFM(t *testing.T) {
 	f := newFake(t)
 	f.on("Auto Up", 200, putOK)
