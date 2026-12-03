@@ -2,7 +2,9 @@ package relay
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -101,8 +103,8 @@ func TestPipeSourceMissingBinary(t *testing.T) {
 // A command that forks (yt-dlp runs ffmpeg for live streams) must not leave
 // its children running, nor make Close wait for them.
 func TestPipeSourceCloseKillsGrandchildren(t *testing.T) {
-	marker := "yamaha-np-grandchild-test"
-	p := PipeSource{Cmds: [][]string{{"sh", "-c", "yes " + marker + "; :"}, {"cat"}}, ContentType: "audio/mpeg", Log: io.Discard}
+	marker := fmt.Sprintf("yamaha-np-grandchild-%d-%d", os.Getpid(), time.Now().UnixNano())
+	p := PipeSource{Cmds: [][]string{{"sh", "-c", sleeper(marker) + " & yes"}, {"cat"}}, ContentType: "audio/mpeg", Log: io.Discard}
 	body, _, err := p.Open(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -128,9 +130,9 @@ func TestPipeSourceCloseKillsGrandchildren(t *testing.T) {
 // children included: they are in their own process group, so Ctrl-C at the
 // terminal does not reach them.
 func TestPipeSourceCancelKillsTree(t *testing.T) {
-	marker := "yamaha-np-cancel-test"
+	marker := fmt.Sprintf("yamaha-np-cancel-%d-%d", os.Getpid(), time.Now().UnixNano())
 	ctx, cancel := context.WithCancel(context.Background())
-	p := PipeSource{Cmds: [][]string{{"sh", "-c", "yes " + marker + "; :"}, {"cat"}}, ContentType: "audio/mpeg", Log: io.Discard}
+	p := PipeSource{Cmds: [][]string{{"sh", "-c", sleeper(marker) + " & yes"}, {"cat"}}, ContentType: "audio/mpeg", Log: io.Discard}
 	body, _, err := p.Open(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -148,4 +150,11 @@ func TestPipeSourceCancelKillsTree(t *testing.T) {
 		exec.Command("pkill", "-f", marker).Run()
 		t.Fatalf("still running after cancel: %s", out)
 	}
+}
+
+// sleeper is a shell command for a process that runs until killed, has
+// marker in its command line, and never writes to its stdout: unlike a
+// writer, it does not die of SIGPIPE when the pipeline's reader goes away.
+func sleeper(marker string) string {
+	return "sh -c 'while :; do sleep 1; done # " + marker + "'"
 }
