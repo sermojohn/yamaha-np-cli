@@ -39,7 +39,7 @@ func TestRelayHTTPSRedirect(t *testing.T) {
 	redir := httptest.NewServer(http.RedirectHandler(up.URL+"/live", http.StatusMovedPermanently))
 	defer redir.Close()
 
-	var log strings.Builder
+	var log lockedBuf
 	srv := httptest.NewServer(Handler(HTTPSource{URL: redir.URL, Client: up.Client()}, &log))
 	defer srv.Close()
 
@@ -74,7 +74,7 @@ func TestRelayUpstreamErrorAndAACWarning(t *testing.T) {
 	}))
 	defer up.Close()
 
-	var log strings.Builder
+	var log lockedBuf
 	srv := httptest.NewServer(Handler(HTTPSource{URL: up.URL + "/gone", Client: up.Client()}, &log))
 	if resp := get(t, srv, "GET"); !strings.HasPrefix(resp, "HTTP/1.1 502") {
 		t.Errorf("upstream 404: %q", resp)
@@ -115,7 +115,7 @@ type errSource struct{ err error }
 func (s errSource) Open(context.Context) (io.ReadCloser, string, error) { return nil, "", s.err }
 
 func TestHandlerSourceError(t *testing.T) {
-	var log strings.Builder
+	var log lockedBuf
 	srv := httptest.NewServer(Handler(errSource{errors.New("boom")}, &log))
 	defer srv.Close()
 	if resp := get(t, srv, "GET"); !strings.HasPrefix(resp, "HTTP/1.1 502") {
