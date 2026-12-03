@@ -38,14 +38,10 @@ func direction(s string) (bool, error) {
 	return false, &rn301.Error{Kind: rn301.KindUsage, Msg: "direction must be up or down, got " + strconv.Quote(s)}
 }
 
-const switchHelp = "switch the input to TUNER first (with the 1 s settle wait) instead of failing"
-
 func (a *app) tunerCmd() *cobra.Command {
-	var sw bool
-	needTuner := func(ctx context.Context, c *rn301.Client) error { return c.EnsureInput(ctx, "TUNER", sw) }
-	withSwitch := func(c *cobra.Command) *cobra.Command {
-		c.Flags().BoolVar(&sw, "switch", false, switchHelp)
-		c.Long += "\n\nThe input must be TUNER, otherwise the command fails with\nunsupported_on_input; --switch selects TUNER first."
+	needTuner := func(ctx context.Context, c *rn301.Client) error { return c.EnsureInput(ctx, "TUNER", true) }
+	autoSwitch := func(c *cobra.Command) *cobra.Command {
+		c.Long += "\n\nIf the input is not TUNER, it is switched to TUNER first (1 s wait)."
 		return c
 	}
 
@@ -66,10 +62,10 @@ seek runs, "seeking" is true and there is no frequency.`,
 		"  yamaha-np tuner config", cobra.NoArgs,
 		func(ctx context.Context, c *rn301.Client, _ []string) (any, error) { return c.TunerConfig(ctx) })
 
-	preset := withSwitch(a.leaf("preset <1-39|next|prev>", "Select a preset",
+	preset := autoSwitch(a.leaf("preset <1-39|next|prev>", "Select a preset",
 		`Select a stored preset by number (1-39), or the next / previous stored
 preset (wrapping around). Prints {"ok":true,"preset":<n>}.`,
-		"  yamaha-np tuner preset 22\n  yamaha-np tuner preset next\n  yamaha-np tuner preset 1 --switch", cobra.ExactArgs(1),
+		"  yamaha-np tuner preset 22\n  yamaha-np tuner preset next", cobra.ExactArgs(1),
 		func(ctx context.Context, c *rn301.Client, argv []string) (any, error) {
 			if err := needTuner(ctx, c); err != nil {
 				return nil, err
@@ -92,7 +88,7 @@ preset (wrapping around). Prints {"ok":true,"preset":<n>}.`,
 			return map[string]any{"ok": true, "preset": n}, nil
 		}))
 
-	freq := withSwitch(a.leaf("freq <MHz>", "Tune to an FM frequency",
+	freq := autoSwitch(a.leaf("freq <MHz>", "Tune to an FM frequency",
 		"Tune to an FM frequency in MHz, 87.50-108.00, rounded to the nearest 0.05 MHz.",
 		"  yamaha-np tuner freq 102.5", cobra.ExactArgs(1),
 		func(ctx context.Context, c *rn301.Client, argv []string) (any, error) {
@@ -106,7 +102,7 @@ preset (wrapping around). Prints {"ok":true,"preset":<n>}.`,
 			return nil, c.TuneFM(ctx, mhz)
 		}))
 
-	step := withSwitch(a.leaf("step <up|down>", "Step the frequency by 0.05 MHz",
+	step := autoSwitch(a.leaf("step <up|down>", "Step the frequency by 0.05 MHz",
 		`Move the FM frequency one step (0.05 MHz) up or down. Prints
 {"ok":true,"tuner":<tuner info>}. "down" is unverified on the R-N301.`,
 		"  yamaha-np tuner step up", cobra.ExactArgs(1),
@@ -125,7 +121,7 @@ preset (wrapping around). Prints {"ok":true,"preset":<n>}.`,
 			return map[string]any{"ok": true, "tuner": ti}, nil
 		}))
 
-	seek := withSwitch(a.leaf("seek <up|down>", "Seek to the next station with a signal",
+	seek := autoSwitch(a.leaf("seek <up|down>", "Seek to the next station with a signal",
 		`Seek up or down to the next FM station with a signal and wait (up to 10 s)
 until the tuner reports the frequency. Prints {"ok":true,"tuner":<tuner info>}.`,
 		"  yamaha-np tuner seek up", cobra.ExactArgs(1),
@@ -144,7 +140,7 @@ until the tuner reports the frequency. Prints {"ok":true,"tuner":<tuner info>}.`
 			return map[string]any{"ok": true, "tuner": ti}, nil
 		}))
 
-	localstore := a.localStoreCmd(withSwitch, needTuner)
+	localstore := a.localStoreCmd(autoSwitch, needTuner)
 
 	return group("tuner", "FM/AM tuner: presets, frequency, seek",
 		`Read the tuner state and presets, select presets, tune, step and seek (FM),

@@ -18,7 +18,7 @@ import (
 // relayCmd builds "stream relay": serve an https (or redirecting) stream as
 // plain http on the LAN, so the receiver's renderer can play it.
 func (a *app) relayCmd() *cobra.Command {
-	var listen, title string
+	var listen, title, cookies string
 	var play bool
 	cmd := &cobra.Command{
 		Use: "relay <URL|name>", Short: "Serve an https stream or a YouTube video to the receiver as plain http",
@@ -44,13 +44,23 @@ YouTube links (youtube.com, youtu.be) are played as audio: the relay
 extracts the audio with yt-dlp and converts it to MP3 with ffmpeg, so both
 must be installed. Each connection starts the video from the beginning;
 there is no seeking, and a playlist link plays only its first video. The
-default title is "YouTube".`,
+default title is "YouTube". yt-dlp uses IPv4 only.
+
+If YouTube answers "Sign in to confirm you're not a bot", pass
+--cookies-from-browser with a browser where you are signed in to YouTube
+(macOS may ask once for Keychain access). It is saved in the config file
+and used by later runs; --cookies-from-browser none stops using cookies.`,
 		Example: "  yamaha-np stream relay 'https://example.com/live.mp3' --play --title 'My Station'\n" +
 			"  yamaha-np stream relay 'https://example.com/live.mp3' --listen :9000\n" +
 			"  yamaha-np stream relay 'https://www.youtube.com/watch?v=VIDEO' --play\n" +
 			"  yamaha-np stream play 'http://192.168.1.20:9000/stream'",
 		Args: args(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, argv []string) error {
+			if cmd.Flags().Changed("cookies-from-browser") {
+				if err := a.saveCookiesBrowser(cookies); err != nil {
+					return err
+				}
+			}
 			src, srcURL, name, err := a.relaySource(argv[0])
 			if err != nil {
 				return err
@@ -108,6 +118,7 @@ default title is "YouTube".`,
 	f := cmd.Flags()
 	f.StringVar(&listen, "listen", ":8000", "address to serve the relay on")
 	f.BoolVar(&play, "play", false, "also play the relay URL on the receiver")
+	f.StringVar(&cookies, "cookies-from-browser", "", `browser whose YouTube cookies yt-dlp uses (`+strings.Join(relay.CookieBrowsers, ", ")+`); saved for later runs, "none" clears it`)
 	f.StringVar(&title, "title", "", `title shown on the receiver with --play (default the station name, or "Stream")`)
 	return cmd
 }
@@ -164,7 +175,11 @@ func (a *app) relaySource(arg string) (src relay.Source, url, name string, err e
 	if !relay.IsYouTube(url) {
 		return relay.HTTPSource{URL: url, Client: relay.Client()}, url, name, nil
 	}
-	yt, err := relay.YouTubeSource(url, a.stderr)
+	cfg, err := a.config()
+	if err != nil {
+		return nil, "", "", err
+	}
+	yt, err := relay.YouTubeSource(url, cfg.YouTubeCookiesBrowser, a.stderr)
 	if err != nil {
 		return nil, "", "", &rn301.Error{Kind: rn301.KindUsage, Msg: err.Error()}
 	}
@@ -172,6 +187,28 @@ func (a *app) relaySource(arg string) (src relay.Source, url, name string, err e
 		name = "YouTube"
 	}
 	return yt, url, name, nil
+}
+
+// saveCookiesBrowser saves --cookies-from-browser in the config file; "none"
+// or "" clears it.
+func (a *app) saveCookiesBrowser(v string) error {
+	if v == "none" {
+		v = ""
+	}
+	if v != "" {
+		if err := relay.CheckCookiesBrowser(v); err != nil {
+			return &rn301.Error{Kind: rn301.KindUsage, Msg: err.Error()}
+		}
+	}
+	cfg, err := a.config()
+	if err != nil {
+		return err
+	}
+	if cfg.YouTubeCookiesBrowser == v {
+		return nil
+	}
+	cfg.YouTubeCookiesBrowser = v
+	return a.saveConfig()
 }
 
 // relayURLArg resolves a URL or saved station name to the URL and the

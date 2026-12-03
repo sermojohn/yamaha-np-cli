@@ -76,6 +76,7 @@ func startRelayStop(t *testing.T, env map[string]string, args ...string) (map[st
 		}
 		select {
 		case err := <-done:
+			done <- nil // the cleanup's stop waits on done
 			t.Fatalf("relay ended early: %v, stderr %q", err, errb.String())
 		default:
 		}
@@ -233,4 +234,58 @@ func TestStreamRelayShutdownKillsPipeline(t *testing.T) {
 // marker in its command line, and never writes to its stdout.
 func sleeper(marker string) string {
 	return "sh -c 'while :; do sleep 1; done # " + marker + "'"
+}
+
+// fetch GETs u and returns the body.
+func fetch(t *testing.T, u string) string {
+	t.Helper()
+	resp, err := http.Get(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return string(b)
+}
+
+// --cookies-from-browser is passed to yt-dlp, saved in the config file and
+// reused by later runs; "none" clears it.
+func TestStreamRelayYouTubeCookies(t *testing.T) {
+	// The fake yt-dlp prints its arguments, which become the stream.
+	fakeTools(t, map[string]string{"yt-dlp": `printf '%s ' "$@"`, "ffmpeg": "cat"})
+	cfgPath := filepath.Join(t.TempDir(), "config.json")
+	env := map[string]string{"YAMAHA_NP_CONFIG": cfgPath}
+	run := func(args ...string) string {
+		m, stop := startRelayStop(t, env, append([]string{"https://youtu.be/abc"}, args...)...)
+		defer stop()
+		return fetch(t, m["url"].(string))
+	}
+
+	if got := run(); !strings.Contains(got, "--force-ipv4") || strings.Contains(got, "--cookies-from-browser") {
+		t.Errorf("default args %q", got)
+	}
+	if got := run("--cookies-from-browser", "firefox"); !strings.Contains(got, "--cookies-from-browser firefox ") {
+		t.Errorf("with flag %q", got)
+	}
+	if b, _ := os.ReadFile(cfgPath); !strings.Contains(string(b), `"youtube_cookies_browser": "firefox"`) {
+		t.Errorf("config %s", b)
+	}
+	if got := run(); !strings.Contains(got, "--cookies-from-browser firefox ") {
+		t.Errorf("saved browser not reused: %q", got)
+	}
+	if got := run("--cookies-from-browser", "none"); strings.Contains(got, "--cookies-from-browser") {
+		t.Errorf("none: %q", got)
+	}
+	if b, _ := os.ReadFile(cfgPath); strings.Contains(string(b), "youtube_cookies_browser") {
+		t.Errorf("config not cleared: %s", b)
+	}
+}
+
+func TestStreamRelayCookiesBrowserInvalid(t *testing.T) {
+	fakeTools(t, map[string]string{"yt-dlp": "exit 0", "ffmpeg": "cat"})
+	env := map[string]string{"YAMAHA_NP_CONFIG": filepath.Join(t.TempDir(), "config.json")}
+	_, errs, code := runEnv(t, env, "stream", "relay", "https://youtu.be/abc", "--cookies-from-browser", "netscape")
+	if code != 2 || errJSON(t, errs)["code"] != "usage" || !strings.Contains(errs, "firefox") {
+		t.Errorf("%d %q", code, errs)
+	}
 }

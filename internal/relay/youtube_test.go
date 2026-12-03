@@ -47,14 +47,14 @@ func TestIsYouTube(t *testing.T) {
 
 func TestYouTubeSourceArgs(t *testing.T) {
 	fakeTools(t, map[string]string{"yt-dlp": "exit 0", "ffmpeg": "exit 0"})
-	src, err := YouTubeSource("https://youtu.be/abc", io.Discard)
+	src, err := YouTubeSource("https://youtu.be/abc", "", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(src.Cmds) != 2 || src.ContentType != "audio/mpeg" {
 		t.Fatalf("source %+v", src)
 	}
-	yt := strings.Fields("--no-progress --retries 2 --fragment-retries 2 --socket-timeout 10 --no-playlist --playlist-items 1 -f bestaudio/best -o - -- https://youtu.be/abc")
+	yt := strings.Fields("--no-progress --force-ipv4 --retries 2 --fragment-retries 2 --socket-timeout 10 --no-playlist --playlist-items 1 -f bestaudio/best -o - -- https://youtu.be/abc")
 	if filepath.Base(src.Cmds[0][0]) != "yt-dlp" || !slices.Equal(src.Cmds[0][1:], yt) {
 		t.Errorf("yt-dlp argv %q", src.Cmds[0])
 	}
@@ -69,18 +69,18 @@ func TestYouTubeSourceArgs(t *testing.T) {
 
 func TestYouTubeSourceMissingTool(t *testing.T) {
 	fakeTools(t, map[string]string{"ffmpeg": "exit 0"})
-	if _, err := YouTubeSource("https://youtu.be/abc", io.Discard); err == nil || err.Error() != `yt-dlp not found on PATH (install it, e.g. "brew install yt-dlp")` {
+	if _, err := YouTubeSource("https://youtu.be/abc", "", io.Discard); err == nil || err.Error() != `yt-dlp not found on PATH (install it, e.g. "brew install yt-dlp")` {
 		t.Errorf("no yt-dlp: %v", err)
 	}
 	fakeTools(t, map[string]string{"yt-dlp": "exit 0"})
-	if _, err := YouTubeSource("https://youtu.be/abc", io.Discard); err == nil || err.Error() != `ffmpeg not found on PATH (install it, e.g. "brew install ffmpeg")` {
+	if _, err := YouTubeSource("https://youtu.be/abc", "", io.Discard); err == nil || err.Error() != `ffmpeg not found on PATH (install it, e.g. "brew install ffmpeg")` {
 		t.Errorf("no ffmpeg: %v", err)
 	}
 }
 
 func TestYouTubeSourceThroughHandler(t *testing.T) {
 	fakeTools(t, map[string]string{"yt-dlp": "printf webm-bytes", "ffmpeg": "tr a-z A-Z"})
-	src, err := YouTubeSource("https://youtu.be/abc", io.Discard)
+	src, err := YouTubeSource("https://youtu.be/abc", "", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestYouTubeSourceThroughHandler(t *testing.T) {
 	}
 
 	fakeTools(t, map[string]string{"yt-dlp": "echo 'ERROR: Private video' >&2; exit 1", "ffmpeg": "cat"})
-	src, err = YouTubeSource("https://youtu.be/abc", &log)
+	src, err = YouTubeSource("https://youtu.be/abc", "", &log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,5 +106,31 @@ func TestYouTubeSourceThroughHandler(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), "Private video") {
 		t.Errorf("log %q", log.String())
+	}
+}
+
+func TestYouTubeSourceCookies(t *testing.T) {
+	fakeTools(t, map[string]string{"yt-dlp": "exit 0", "ffmpeg": "exit 0"})
+	src, err := YouTubeSource("https://youtu.be/abc", "firefox", io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.Fields("--no-progress --force-ipv4 --retries 2 --fragment-retries 2 --socket-timeout 10 --cookies-from-browser firefox --no-playlist --playlist-items 1 -f bestaudio/best -o - -- https://youtu.be/abc")
+	if !slices.Equal(src.Cmds[0][1:], want) {
+		t.Errorf("yt-dlp argv %q", src.Cmds[0])
+	}
+}
+
+func TestCheckCookiesBrowser(t *testing.T) {
+	for _, ok := range []string{"firefox", "chrome", "safari", "brave", "edge", "chromium", "opera", "vivaldi", "whale", "Chrome", "chrome:Profile 1", "chrome+basictext"} {
+		if err := CheckCookiesBrowser(ok); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "netscape", "-v", "fire fox"} {
+		err := CheckCookiesBrowser(bad)
+		if err == nil || !strings.Contains(err.Error(), "brave, chrome, chromium, edge, firefox, opera, safari, vivaldi, whale") {
+			t.Errorf("%q: %v", bad, err)
+		}
 	}
 }

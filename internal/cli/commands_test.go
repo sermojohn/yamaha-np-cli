@@ -6,15 +6,11 @@ import (
 	"testing"
 )
 
-func TestTunerPresetNeedsTuner(t *testing.T) {
+func TestTunerPresetSwitchesToTuner(t *testing.T) {
 	f := newRecv(t)
 	f.on("<Input_Sel>GetParam", 200, inputReply("SERVER"))
 	f.on(`cmd="PUT"`, 200, putOK)
-	_, errs, code := runCLI(t, f, "tuner", "preset", "5")
-	if code != 1 || errJSON(t, errs)["code"] != "unsupported_on_input" || len(f.sent("<Preset_Sel>")) != 0 {
-		t.Errorf("code %d err %q", code, errs)
-	}
-	out, errs, code := runCLI(t, f, "tuner", "preset", "5", "--switch")
+	out, errs, code := runCLI(t, f, "tuner", "preset", "5")
 	if code != 0 || out != `{"ok":true,"preset":5}`+"\n" {
 		t.Errorf("code %d out %q err %q", code, out, errs)
 	}
@@ -174,7 +170,7 @@ func TestRawCLI(t *testing.T) {
 
 func TestHelpTuner(t *testing.T) {
 	out, _, code := runEnv(t, nil, "tuner", "seek", "--help")
-	if code != 0 || !strings.Contains(out, "Usage:") || !strings.Contains(out, "--switch") {
+	if code != 0 || !strings.Contains(out, "Usage:") || !strings.Contains(out, "switched to TUNER") || strings.Contains(out, "--switch") {
 		t.Errorf("code %d out %q", code, out)
 	}
 }

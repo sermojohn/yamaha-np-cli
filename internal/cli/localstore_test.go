@@ -70,17 +70,17 @@ func TestLocalStoreTune(t *testing.T) {
 	if _, errs, code := runCfg(t, f, p, "tuner", "localstore", "tune", "nope"); code != 2 || !strings.Contains(errs, "stored: ERA Sport") {
 		t.Errorf("unknown: %d %q", code, errs)
 	}
-	f.on("<Input_Sel>GetParam", 200, inputReply("NET RADIO"))
-	if _, errs, code := runCfg(t, f, p, "tuner", "localstore", "tune", "era sport"); code != 1 || errJSON(t, errs)["code"] != "unsupported_on_input" {
-		t.Errorf("wrong input: %d %q", code, errs)
-	}
 	f.on(`cmd="PUT"`, 200, putOK)
+	f.on("<Input_Sel>GetParam", 200, inputReply("NET RADIO"))
+	if _, errs, code := runCfg(t, f, p, "tuner", "localstore", "tune", "era sport"); code != 0 || len(f.sent("<Input_Sel>TUNER</Input_Sel>")) != 1 {
+		t.Errorf("wrong input not switched: %d %q", code, errs)
+	}
 	f.on("<Input_Sel>GetParam", 200, inputReply("TUNER"))
 	out, errs, code := runCfg(t, f, p, "tuner", "localstore", "tune", "era sport")
 	if code != 0 || out != `{"freq":101.8,"name":"ERA Sport","ok":true}`+"\n" {
 		t.Fatalf("tune: %d %q %q", code, out, errs)
 	}
-	if len(f.sent("<FM><Val>10180</Val>")) != 1 {
+	if len(f.sent("<FM><Val>10180</Val>")) != 2 { // switched run + already-TUNER run
 		t.Errorf("tune PUT not sent")
 	}
 }

@@ -12,7 +12,7 @@ import (
 
 // localStoreCmd builds "tuner localstore": named FM frequencies kept in the
 // config file, independent of the receiver's own presets.
-func (a *app) localStoreCmd(withSwitch func(*cobra.Command) *cobra.Command, needTuner func(context.Context, *rn301.Client) error) *cobra.Command {
+func (a *app) localStoreCmd(autoSwitch func(*cobra.Command) *cobra.Command, needTuner func(context.Context, *rn301.Client) error) *cobra.Command {
 	list := &cobra.Command{
 		Use: "list", Short: "List the stored frequencies",
 		Long:    `Print the local store as {"localstore":[{"name","freq"}]} (freq in MHz). No receiver needed.`,
@@ -93,11 +93,11 @@ case-insensitively). Without MHz, the frequency the tuner is on now is stored
 		},
 	}
 
-	tune := withSwitch(&cobra.Command{
+	tune := autoSwitch(&cobra.Command{
 		Use: "tune <name>", Short: "Tune to a stored frequency",
 		Long: `Tune to a stored frequency by name, like "tuner freq <MHz>".
 Prints {"ok":true,"name":<name>,"freq":<MHz>}.`,
-		Example: "  yamaha-np tuner localstore tune 'era sport'\n  yamaha-np tuner localstore tune melodia --switch",
+		Example: "  yamaha-np tuner localstore tune 'era sport'\n  yamaha-np tuner localstore tune melodia",
 		Args:    args(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, argv []string) error {
 			// Look the name up before a receiver address is needed.

@@ -18,9 +18,12 @@ const EnvPath = "YAMAHA_NP_CONFIG"
 
 // Config is the content of the config file.
 type Config struct {
-	Host       string       `json:"host,omitempty"`
-	Stations   []Station    `json:"stations"`
-	LocalStore []LocalEntry `json:"localstore"`
+	Host string `json:"host,omitempty"`
+	// YouTubeCookiesBrowser is the browser yt-dlp reads YouTube cookies
+	// from for "stream relay" (its --cookies-from-browser).
+	YouTubeCookiesBrowser string       `json:"youtube_cookies_browser,omitempty"`
+	Stations              []Station    `json:"stations"`
+	LocalStore            []LocalEntry `json:"localstore"`
 }
 
 // LocalEntry is a named FM frequency in MHz.

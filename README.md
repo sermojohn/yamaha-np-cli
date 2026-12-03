@@ -83,10 +83,10 @@ Global flags: `--host`, `--timeout` (per request, default `5s`), `--pretty`
 | `mute on\|off\|get` | |
 | `input get\|set <input>` | `tuner`, `netradio`, `spotify`, `server`, `airplay`, `cd`, `optical`, `coaxial`, `line1-3`; waits 1 s (TUNER) / 3 s (SERVER) after a switch |
 | `tuner info\|presets\|config` | Tuner state, stored presets, band ranges |
-| `tuner preset <1-39\|next\|prev>` | Needs input TUNER, or `--switch` |
-| `tuner freq <MHz>`, `tuner step up\|down`, `tuner seek up\|down` | FM; seek waits until a station is found |
+| `tuner preset <1-39\|next\|prev>` | Switches the input to TUNER first if needed |
+| `tuner freq <MHz>`, `tuner step up\|down`, `tuner seek up\|down` | FM; switches to TUNER first if needed; seek waits until a station is found |
 | `tuner localstore list\|add <name> [MHz]\|remove <name>` | Named FM frequencies in the config file; `add` without MHz stores the current frequency |
-| `tuner localstore tune <name>` | Tune to a stored frequency; needs input TUNER, or `--switch` |
+| `tuner localstore tune <name>` | Tune to a stored frequency; switches to TUNER first if needed |
 | `play`, `pause`, `stop`, `next`, `prev` | Current input or `--source` |
 | `nowplaying [--source S]` | What is playing |
 | `shuffle on\|off`, `repeat off\|one\|all` | Media server (SERVER) only |
@@ -94,7 +94,7 @@ Global flags: `--host`, `--timeout` (per request, default `5s`), `--pretty`
 | `stream play <URL\|name> [--title T]`, `stream stop`, `stream state` | Play an http MP3/WMA URL or a saved station via UPnP; an argument containing `://` is a URL, anything else a station name |
 | `system info`, `system network-standby` | Model, serial, firmware; Network Standby |
 | `raw get\|put '<xml-fragment>'` | Send any YNC fragment |
-| `stream relay <URL\|name> [--listen :8000] [--play] [--title T]` | Serve an https stream (or an http one that redirects to https) as plain http from this machine, so the receiver can play it; YouTube links are played as audio (needs `yt-dlp` and `ffmpeg`); runs until Ctrl-C |
+| `stream relay <URL\|name> [--listen :8000] [--play] [--title T] [--cookies-from-browser B]` | Serve an https stream (or an http one that redirects to https) as plain http from this machine, so the receiver can play it; YouTube links are played as audio (needs `yt-dlp` and `ffmpeg`); runs until Ctrl-C |
 | `stream list\|add <name> <URL>\|remove <name>` | Saved network stations (http stream URLs) in the config file; no receiver needed |
 | `config show` | Config file path, saved host, stations and tuner local store |
 
@@ -137,11 +137,20 @@ Play a YouTube video's audio the same way. The relay extracts it with
 yamaha-np stream relay 'https://www.youtube.com/watch?v=VIDEO' --play
 ```
 
+If YouTube answers "Sign in to confirm you're not a bot", let yt-dlp use the
+cookies of a browser where you are signed in to YouTube. The choice is saved
+in the config file, so it is needed once (`--cookies-from-browser none`
+clears it):
+
+```bash
+yamaha-np stream relay 'https://www.youtube.com/watch?v=VIDEO' --play --cookies-from-browser firefox
+```
+
 Store an FM frequency under a name and tune to it later:
 
 ```bash
 yamaha-np tuner localstore add 'ERA Sport' 101.8
-yamaha-np tuner localstore tune 'era sport' --switch
+yamaha-np tuner localstore tune 'era sport'
 ```
 
 ## As a Go library
