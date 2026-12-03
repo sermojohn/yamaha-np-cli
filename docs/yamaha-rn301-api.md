@@ -241,6 +241,13 @@ streams, serve them as plain http from a machine on the LAN:
 `yamaha-np stream relay URL --play`. The relay answers HTTP/1.0 without
 chunked encoding and with `Content-Type: audio/mpeg`.
 
+YouTube serves audio only as Opus/WebM or AAC/M4A, neither of which the
+renderer plays, so the relay converts it: for a YouTube link it runs
+`yt-dlp -f bestaudio -o - URL | ffmpeg -i pipe:0 -c:a libmp3lame -b:a 192k -f mp3 pipe:1`
+and serves the MP3 the same way. The video is resolved again on every
+connection (the extracted media URLs expire), and the receiver reading at
+playback speed paces the conversion.
+
 `yplay URL [title]` handles the prerequisites: powers on from standby (6 s
 wait), switches the input to `SERVER` if needed (3 s wait), hands over the
 URL, plays, and waits up to 15 s for the state `PLAYING`. The title shows on

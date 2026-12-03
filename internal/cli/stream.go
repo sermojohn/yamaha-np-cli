@@ -136,7 +136,8 @@ NO_MEDIA_PRESENT) and the current URL and title.`,
 		`Play, stop and inspect internet radio URLs through the receiver's UPnP
 AVTransport renderer, and keep named stations (stream URLs) in the config
 file to play by name. "stream relay" serves https streams, which the
-receiver cannot fetch, as plain http from this machine.`,
+receiver cannot fetch, and YouTube videos' audio as plain http from this
+machine.`,
 		"  yamaha-np stream play 'http://host/stream.mp3' --title 'My Station'\n"+
 			"  yamaha-np stream add Zeppelin 'http://radiostreaming.ert.gr/ert-zeppelin'\n"+
 			"  yamaha-np stream play zeppelin\n  yamaha-np stream list\n  yamaha-np stream state\n  yamaha-np stream stop\n"+

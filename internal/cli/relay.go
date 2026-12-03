@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/sermojohn/yamaha-np-cli/internal/relay"
 	"github.com/sermojohn/yamaha-np-cli/pkg/rn301"
@@ -19,7 +21,7 @@ func (a *app) relayCmd() *cobra.Command {
 	var listen, title string
 	var play bool
 	cmd := &cobra.Command{
-		Use: "relay <URL|name>", Short: "Serve an https stream to the receiver as plain http",
+		Use: "relay <URL|name>", Short: "Serve an https stream or a YouTube video to the receiver as plain http",
 		Long: `Relay a stream the receiver cannot fetch itself (an https URL, or an
 http URL that redirects to https) as plain http on this machine. The
 argument is a URL if it contains "://", otherwise a saved station name.
@@ -36,13 +38,20 @@ on the receiver, as "stream play" does, and adds "state" to the output.
 
 The relay does not convert formats: the source must be MP3, WMA or LPCM
 (it warns about AAC). This machine must stay on and reachable from the
-receiver; allow incoming connections if the firewall asks.`,
+receiver; allow incoming connections if the firewall asks.
+
+YouTube links (youtube.com, youtu.be) are played as audio: the relay
+extracts the audio with yt-dlp and converts it to MP3 with ffmpeg, so both
+must be installed. Each connection starts the video from the beginning;
+there is no seeking, and a playlist link plays only its first video. The
+default title is "YouTube".`,
 		Example: "  yamaha-np stream relay 'https://example.com/live.mp3' --play --title 'My Station'\n" +
 			"  yamaha-np stream relay 'https://example.com/live.mp3' --listen :9000\n" +
+			"  yamaha-np stream relay 'https://www.youtube.com/watch?v=VIDEO' --play\n" +
 			"  yamaha-np stream play 'http://192.168.1.20:9000/stream'",
 		Args: args(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, argv []string) error {
-			src, name, err := a.relaySource(argv[0])
+			src, srcURL, name, err := a.relaySource(argv[0])
 			if err != nil {
 				return err
 			}
@@ -60,16 +69,16 @@ receiver; allow incoming connections if the firewall asks.`,
 			if err != nil {
 				return &rn301.Error{Kind: rn301.KindUsage, Msg: "cannot listen on " + listen + ": " + err.Error()}
 			}
-			srv := &http.Server{Handler: relay.Handler(relay.HTTPSource{URL: src, Client: relay.Client()}, a.stderr)}
+			srv, stop := serveRelay(cmd.Context(), relay.Handler(src, a.stderr))
 			served := make(chan error, 1)
 			go func() { served <- srv.Serve(ln) }()
-			defer srv.Close()
+			defer stop()
 
 			out := struct {
 				Relaying string             `json:"relaying"`
 				URL      string             `json:"url"`
 				State    *rn301.StreamState `json:"state,omitempty"`
-			}{Relaying: src, URL: relayURL(ln.Addr().(*net.TCPAddr), host)}
+			}{Relaying: srcURL, URL: relayURL(ln.Addr().(*net.TCPAddr), host)}
 
 			if play {
 				err := a.with(func(ctx context.Context, c *rn301.Client, _ []string) error {
@@ -103,9 +112,71 @@ receiver; allow incoming connections if the firewall asks.`,
 	return cmd
 }
 
-// relaySource resolves a URL or saved station name to the source URL and
-// the default title.
-func (a *app) relaySource(arg string) (src, name string, err error) {
+// serveRelay returns a server for h whose requests are canceled when ctx is
+// or stop is called. stop closes the server, cancels running requests and
+// waits briefly for them to end: a relayed connection is hijacked, so
+// closing the server alone neither ends it nor kills a yt-dlp/ffmpeg
+// pipeline behind it (which runs in its own process group, out of reach of
+// the terminal's Ctrl-C).
+func serveRelay(ctx context.Context, h http.Handler) (srv *http.Server, stop func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	var mu sync.Mutex
+	var active sync.WaitGroup
+	stopped := false
+	srv = &http.Server{
+		BaseContext: func(net.Listener) context.Context { return ctx },
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			if stopped {
+				mu.Unlock()
+				http.Error(w, "relay stopping", http.StatusServiceUnavailable)
+				return
+			}
+			active.Add(1)
+			mu.Unlock()
+			defer active.Done()
+			h.ServeHTTP(w, r)
+		}),
+	}
+	return srv, func() {
+		srv.Close()
+		mu.Lock()
+		stopped = true
+		mu.Unlock()
+		cancel()
+		done := make(chan struct{})
+		go func() { active.Wait(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+		}
+	}
+}
+
+// relaySource resolves a URL or saved station name to the source to serve,
+// its URL and the default title. YouTube links are extracted and converted
+// to MP3 (yt-dlp and ffmpeg must be on PATH); others are fetched over http.
+func (a *app) relaySource(arg string) (src relay.Source, url, name string, err error) {
+	url, name, err = a.relayURLArg(arg)
+	if err != nil {
+		return nil, "", "", err
+	}
+	if !relay.IsYouTube(url) {
+		return relay.HTTPSource{URL: url, Client: relay.Client()}, url, name, nil
+	}
+	yt, err := relay.YouTubeSource(url, a.stderr)
+	if err != nil {
+		return nil, "", "", &rn301.Error{Kind: rn301.KindUsage, Msg: err.Error()}
+	}
+	if name == "Stream" {
+		name = "YouTube"
+	}
+	return yt, url, name, nil
+}
+
+// relayURLArg resolves a URL or saved station name to the URL and the
+// default title.
+func (a *app) relayURLArg(arg string) (url, name string, err error) {
 	if strings.Contains(arg, "://") {
 		l := strings.ToLower(arg)
 		if !strings.HasPrefix(l, "http://") && !strings.HasPrefix(l, "https://") {

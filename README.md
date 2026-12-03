@@ -94,7 +94,7 @@ Global flags: `--host`, `--timeout` (per request, default `5s`), `--pretty`
 | `stream play <URL\|name> [--title T]`, `stream stop`, `stream state` | Play an http MP3/WMA URL or a saved station via UPnP; an argument containing `://` is a URL, anything else a station name |
 | `system info`, `system network-standby` | Model, serial, firmware; Network Standby |
 | `raw get\|put '<xml-fragment>'` | Send any YNC fragment |
-| `stream relay <URL\|name> [--listen :8000] [--play] [--title T]` | Serve an https stream (or an http one that redirects to https) as plain http from this machine, so the receiver can play it; runs until Ctrl-C |
+| `stream relay <URL\|name> [--listen :8000] [--play] [--title T]` | Serve an https stream (or an http one that redirects to https) as plain http from this machine, so the receiver can play it; YouTube links are played as audio (needs `yt-dlp` and `ffmpeg`); runs until Ctrl-C |
 | `stream list\|add <name> <URL>\|remove <name>` | Saved network stations (http stream URLs) in the config file; no receiver needed |
 | `config show` | Config file path, saved host, stations and tuner local store |
 
@@ -128,6 +128,13 @@ incoming connections if the firewall asks:
 
 ```bash
 yamaha-np stream relay 'https://example.com/live.mp3' --play --title 'My Station'
+```
+
+Play a YouTube video's audio the same way. The relay extracts it with
+`yt-dlp` and converts it to MP3 with `ffmpeg` (`brew install yt-dlp ffmpeg`):
+
+```bash
+yamaha-np stream relay 'https://www.youtube.com/watch?v=VIDEO' --play
 ```
 
 Store an FM frequency under a name and tune to it later:
