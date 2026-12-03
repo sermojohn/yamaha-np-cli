@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeTools writes executable shell scripts named after the map keys into a
@@ -53,13 +54,16 @@ func TestYouTubeSourceArgs(t *testing.T) {
 	if len(src.Cmds) != 2 || src.ContentType != "audio/mpeg" {
 		t.Fatalf("source %+v", src)
 	}
-	yt := strings.Fields("--quiet --no-warnings --no-playlist --playlist-items 1 -f bestaudio/best -o - -- https://youtu.be/abc")
+	yt := strings.Fields("--no-progress --retries 2 --fragment-retries 2 --socket-timeout 10 --no-playlist --playlist-items 1 -f bestaudio/best -o - -- https://youtu.be/abc")
 	if filepath.Base(src.Cmds[0][0]) != "yt-dlp" || !slices.Equal(src.Cmds[0][1:], yt) {
 		t.Errorf("yt-dlp argv %q", src.Cmds[0])
 	}
 	ff := strings.Fields("-hide_banner -loglevel error -i pipe:0 -vn -ac 2 -ar 44100 -c:a libmp3lame -b:a 192k -f mp3 pipe:1")
 	if filepath.Base(src.Cmds[1][0]) != "ffmpeg" || !slices.Equal(src.Cmds[1][1:], ff) {
 		t.Errorf("ffmpeg argv %q", src.Cmds[1])
+	}
+	if src.FirstByteTimeout != 30*time.Second {
+		t.Errorf("FirstByteTimeout %v", src.FirstByteTimeout)
 	}
 }
 

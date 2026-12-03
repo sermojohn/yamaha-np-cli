@@ -158,3 +158,32 @@ func TestPipeSourceCancelKillsTree(t *testing.T) {
 func sleeper(marker string) string {
 	return "sh -c 'while :; do sleep 1; done # " + marker + "'"
 }
+
+// A pipeline stuck before its first byte (yt-dlp retrying a download) is
+// killed after FirstByteTimeout and reported with its last stderr line, so
+// the receiver gets a 502 instead of waiting forever.
+func TestPipeSourceFirstByteTimeout(t *testing.T) {
+	marker := fmt.Sprintf("yamaha-np-firstbyte-%d-%d", os.Getpid(), time.Now().UnixNano())
+	p := PipeSource{
+		Cmds:             [][]string{{"sh", "-c", "echo 'Got error: Connection reset. Retrying (1/10)...' >&2; " + sleeper(marker)}, {"cat"}},
+		ContentType:      "audio/mpeg",
+		Log:              io.Discard,
+		FirstByteTimeout: 300 * time.Millisecond,
+	}
+	start := time.Now()
+	body, _, err := p.Open(context.Background())
+	if err == nil {
+		body.Close()
+		t.Fatal("Open succeeded")
+	}
+	if d := time.Since(start); d > 3*time.Second {
+		t.Errorf("Open took %v", d)
+	}
+	if !strings.Contains(err.Error(), "no audio after 300ms") || !strings.Contains(err.Error(), "Retrying (1/10)") {
+		t.Errorf("error %v", err)
+	}
+	if out, err := exec.Command("pgrep", "-f", marker).Output(); err == nil {
+		exec.Command("pkill", "-f", marker).Run()
+		t.Fatalf("still running after timeout: %s", out)
+	}
+}

@@ -20,7 +20,7 @@
 - Fixed ffmpeg arguments (MP3, 44.1 kHz stereo, 192 kbit/s):
   `ffmpeg -hide_banner -loglevel error -i pipe:0 -vn -ac 2 -ar 44100 -c:a libmp3lame -b:a 192k -f mp3 pipe:1`
 - Fixed yt-dlp arguments:
-  `yt-dlp --quiet --no-warnings --no-playlist --playlist-items 1 -f bestaudio/best -o - -- <url>`
+  `yt-dlp --no-progress --retries 2 --fragment-retries 2 --socket-timeout 10 --no-playlist --playlist-items 1 -f bestaudio/best -o - -- <url>` (changed after final review; was `--quiet --no-warnings`), and `PipeSource.FirstByteTimeout` 30s for YouTube
 
 ## Review Focus
 

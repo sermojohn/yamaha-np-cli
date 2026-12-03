@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -20,6 +21,9 @@ type PipeSource struct {
 	Cmds        [][]string // argv per command; at least one
 	ContentType string
 	Log         io.Writer // each command's stderr, line by line, prefixed "<argv[0]>: "
+	// FirstByteTimeout, if set, bounds the wait for the first output byte:
+	// after it the pipeline is killed and Open fails.
+	FirstByteTimeout time.Duration
 }
 
 // Open starts the pipeline and waits for its first output byte, so a
@@ -79,7 +83,15 @@ func (p PipeSource) Open(ctx context.Context) (io.ReadCloser, string, error) {
 	}
 	closeEnds()
 	pl.r = bufio.NewReader(out)
+	var timedOut atomic.Bool
+	if p.FirstByteTimeout > 0 {
+		t := time.AfterFunc(p.FirstByteTimeout, func() { timedOut.Store(true); pl.kill() })
+		defer t.Stop()
+	}
 	if _, err := pl.r.Peek(1); err != nil {
+		if timedOut.Load() {
+			return nil, "", pl.timeout(p.FirstByteTimeout)
+		}
 		return nil, "", pl.failure(err)
 	}
 	return pl, p.ContentType, nil
@@ -135,6 +147,18 @@ func (pl *pipeline) failure(readErr error) error {
 	}
 	last := pl.tails[len(pl.tails)-1]
 	return fmt.Errorf("%sno output (%v)", last.prefix, readErr)
+}
+
+// timeout describes a pipeline killed for producing no output in d, with
+// the first command's last stderr line that says why (yt-dlp retrying).
+func (pl *pipeline) timeout(d time.Duration) error {
+	pl.kill()
+	for _, t := range pl.tails {
+		if l := t.lastLine(); l != "" {
+			return fmt.Errorf("%sno audio after %v: %s", t.prefix, d, l)
+		}
+	}
+	return fmt.Errorf("%sno audio after %v", pl.tails[0].prefix, d)
 }
 
 // stderrTail forwards a command's stderr to log, one prefixed line at a

@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 // IsYouTube reports whether u is an http(s) URL on youtube.com (any
@@ -38,13 +39,18 @@ func YouTubeSource(u string, log io.Writer) (PipeSource, error) {
 	}
 	return PipeSource{
 		Cmds: [][]string{
-			{ytdlp, "--quiet", "--no-warnings", "--no-playlist", "--playlist-items", "1",
+			// Bounded retries: by default yt-dlp retries a failing download
+			// for minutes, longer than the receiver waits. Warnings (retries,
+			// a missing JS runtime) and step messages stay on, so the log says
+			// why a video does not play.
+			{ytdlp, "--no-progress", "--retries", "2", "--fragment-retries", "2", "--socket-timeout", "10", "--no-playlist", "--playlist-items", "1",
 				"-f", "bestaudio/best", "-o", "-", "--", u},
 			{ffmpeg, "-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vn",
 				"-ac", "2", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "192k", "-f", "mp3", "pipe:1"},
 		},
-		ContentType: "audio/mpeg",
-		Log:         log,
+		ContentType:      "audio/mpeg",
+		Log:              log,
+		FirstByteTimeout: 30 * time.Second,
 	}, nil
 }
 
