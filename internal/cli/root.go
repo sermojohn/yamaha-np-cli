@@ -132,9 +132,22 @@ func (a *app) saveConfig() error {
 	return nil
 }
 
-// client builds the receiver client from the global flags. The address is
-// --host, else $YAMAHA_HOST, else the host saved in the config file.
+// client builds the receiver client from the global flags.
 func (a *app) client() (*rn301.Client, error) {
+	host, err := a.receiverHost()
+	if err != nil {
+		return nil, err
+	}
+	opts := []rn301.Option{rn301.WithTimeout(a.timeout)}
+	if a.noWait {
+		opts = append(opts, rn301.WithNoWait())
+	}
+	return rn301.New(host, append(opts, testClientOptions...)...), nil
+}
+
+// receiverHost is the receiver's address: --host, else $YAMAHA_HOST, else
+// the host saved in the config file.
+func (a *app) receiverHost() (string, error) {
 	host := a.host
 	if host == "" {
 		host = a.getenv("YAMAHA_HOST")
@@ -142,18 +155,14 @@ func (a *app) client() (*rn301.Client, error) {
 	if host == "" {
 		cfg, err := a.config()
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 		host = cfg.Host
 	}
 	if host == "" {
-		return nil, &rn301.Error{Kind: rn301.KindUsage, Msg: "no receiver address: pass --host once (it is saved) or set YAMAHA_HOST"}
+		return "", &rn301.Error{Kind: rn301.KindUsage, Msg: "no receiver address: pass --host once (it is saved) or set YAMAHA_HOST"}
 	}
-	opts := []rn301.Option{rn301.WithTimeout(a.timeout)}
-	if a.noWait {
-		opts = append(opts, rn301.WithNoWait())
-	}
-	return rn301.New(host, append(opts, testClientOptions...)...), nil
+	return host, nil
 }
 
 // rememberHost saves --host in the config file after a command that reached

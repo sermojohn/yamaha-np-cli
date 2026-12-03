@@ -24,7 +24,8 @@ The command powers the receiver on if needed (6 s wait), switches the input
 to SERVER (3 s wait), hands over the URL, plays it and waits up to 15 s for
 the state PLAYING. Prints the stream state.
 
-The URL must be plain http:// (the receiver cannot do HTTPS) and the format
+The URL must be plain http:// (the receiver cannot do HTTPS; for an https
+stream, or one that redirects to https, use "stream relay") and the format
 MP3, WMA or LPCM (no AAC). Quote the URL in the shell. --title is shown on
 the receiver as the song name; it defaults to the station name, or "Stream"
 for a URL.`,
@@ -134,11 +135,13 @@ NO_MEDIA_PRESENT) and the current URL and title.`,
 	return group("stream", "Play stream URLs and saved stations through the UPnP renderer",
 		`Play, stop and inspect internet radio URLs through the receiver's UPnP
 AVTransport renderer, and keep named stations (stream URLs) in the config
-file to play by name.`,
+file to play by name. "stream relay" serves https streams, which the
+receiver cannot fetch, as plain http from this machine.`,
 		"  yamaha-np stream play 'http://host/stream.mp3' --title 'My Station'\n"+
 			"  yamaha-np stream add Zeppelin 'http://radiostreaming.ert.gr/ert-zeppelin'\n"+
-			"  yamaha-np stream play zeppelin\n  yamaha-np stream list\n  yamaha-np stream state\n  yamaha-np stream stop",
-		play, stop, state, list, add, remove)
+			"  yamaha-np stream play zeppelin\n  yamaha-np stream list\n  yamaha-np stream state\n  yamaha-np stream stop\n"+
+			"  yamaha-np stream relay 'https://example.com/live.mp3' --play",
+		play, stop, state, a.relayCmd(), list, add, remove)
 }
 
 func unknownStation(cfg *config.Config, name string) error {

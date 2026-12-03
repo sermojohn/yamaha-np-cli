@@ -94,6 +94,7 @@ Global flags: `--host`, `--timeout` (per request, default `5s`), `--pretty`
 | `stream play <URL\|name> [--title T]`, `stream stop`, `stream state` | Play an http MP3/WMA URL or a saved station via UPnP; an argument containing `://` is a URL, anything else a station name |
 | `system info`, `system network-standby` | Model, serial, firmware; Network Standby |
 | `raw get\|put '<xml-fragment>'` | Send any YNC fragment |
+| `stream relay <URL\|name> [--listen :8000] [--play] [--title T]` | Serve an https stream (or an http one that redirects to https) as plain http from this machine, so the receiver can play it; runs until Ctrl-C |
 | `stream list\|add <name> <URL>\|remove <name>` | Saved network stations (http stream URLs) in the config file; no receiver needed |
 | `config show` | Config file path, saved host, stations and tuner local store |
 
@@ -119,6 +120,14 @@ Save it as a station and play it by name (names match case-insensitively):
 ```bash
 yamaha-np stream add 'KISS FM' 'http://antares.dribbcast.com/proxy/kiss961?mp=/stream'
 yamaha-np stream play 'kiss fm'
+```
+
+Play an https-only stream (or one whose http URL redirects to https) through
+a relay on this machine. The machine must stay on while it plays; allow
+incoming connections if the firewall asks:
+
+```bash
+yamaha-np stream relay 'https://example.com/live.mp3' --play --title 'My Station'
 ```
 
 Store an FM frequency under a name and tune to it later:

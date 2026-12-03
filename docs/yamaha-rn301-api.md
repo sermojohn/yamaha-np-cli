@@ -235,6 +235,12 @@ Three things are required, otherwise the URL is refused:
 
 `Play` without an accepted URL answers `701` Transition not available.
 
+An http URL that redirects to https cannot work either: the receiver would
+have to fetch the https target. For https
+streams, serve them as plain http from a machine on the LAN:
+`yamaha-np stream relay URL --play`. The relay answers HTTP/1.0 without
+chunked encoding and with `Content-Type: audio/mpeg`.
+
 `yplay URL [title]` handles the prerequisites: powers on from standby (6 s
 wait), switches the input to `SERVER` if needed (3 s wait), hands over the
 URL, plays, and waits up to 15 s for the state `PLAYING`. The title shows on
