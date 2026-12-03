@@ -2,6 +2,8 @@ package relay
 
 import (
 	"bufio"
+	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -38,7 +40,7 @@ func TestRelayHTTPSRedirect(t *testing.T) {
 	defer redir.Close()
 
 	var log strings.Builder
-	srv := httptest.NewServer(Handler(redir.URL, up.Client(), &log))
+	srv := httptest.NewServer(Handler(HTTPSource{URL: redir.URL, Client: up.Client()}, &log))
 	defer srv.Close()
 
 	resp := get(t, srv, "GET")
@@ -73,13 +75,13 @@ func TestRelayUpstreamErrorAndAACWarning(t *testing.T) {
 	defer up.Close()
 
 	var log strings.Builder
-	srv := httptest.NewServer(Handler(up.URL+"/gone", up.Client(), &log))
+	srv := httptest.NewServer(Handler(HTTPSource{URL: up.URL + "/gone", Client: up.Client()}, &log))
 	if resp := get(t, srv, "GET"); !strings.HasPrefix(resp, "HTTP/1.1 502") {
 		t.Errorf("upstream 404: %q", resp)
 	}
 	srv.Close()
 
-	srv = httptest.NewServer(Handler(up.URL+"/aac", up.Client(), &log))
+	srv = httptest.NewServer(Handler(HTTPSource{URL: up.URL + "/aac", Client: up.Client()}, &log))
 	defer srv.Close()
 	if resp := get(t, srv, "GET"); !strings.Contains(resp, "Content-Type: audio/aacp") {
 		t.Errorf("aac: %q", resp)
@@ -104,5 +106,22 @@ func TestLocalIP(t *testing.T) {
 	ip, err := LocalIP("127.0.0.1")
 	if err != nil || ip != "127.0.0.1" {
 		t.Errorf("LocalIP = %q, %v", ip, err)
+	}
+}
+
+// errSource is a Source whose Open always fails.
+type errSource struct{ err error }
+
+func (s errSource) Open(context.Context) (io.ReadCloser, string, error) { return nil, "", s.err }
+
+func TestHandlerSourceError(t *testing.T) {
+	var log strings.Builder
+	srv := httptest.NewServer(Handler(errSource{errors.New("boom")}, &log))
+	defer srv.Close()
+	if resp := get(t, srv, "GET"); !strings.HasPrefix(resp, "HTTP/1.1 502") {
+		t.Errorf("response %q", resp)
+	}
+	if !strings.Contains(log.String(), "boom") {
+		t.Errorf("log %q", log.String())
 	}
 }

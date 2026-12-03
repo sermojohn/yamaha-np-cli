@@ -60,7 +60,7 @@ receiver; allow incoming connections if the firewall asks.`,
 			if err != nil {
 				return &rn301.Error{Kind: rn301.KindUsage, Msg: "cannot listen on " + listen + ": " + err.Error()}
 			}
-			srv := &http.Server{Handler: relay.Handler(src, relay.Client(), a.stderr)}
+			srv := &http.Server{Handler: relay.Handler(relay.HTTPSource{URL: src, Client: relay.Client()}, a.stderr)}
 			served := make(chan error, 1)
 			go func() { served <- srv.Serve(ln) }()
 			defer srv.Close()

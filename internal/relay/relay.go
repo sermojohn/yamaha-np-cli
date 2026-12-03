@@ -6,6 +6,7 @@
 package relay
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -29,33 +30,52 @@ func Client() *http.Client {
 	}}
 }
 
+// Source opens the audio for one receiver connection.
+type Source interface {
+	// Open starts the audio. contentType is what the relay announces. The
+	// caller closes body.
+	Open(ctx context.Context) (body io.ReadCloser, contentType string, err error)
+}
+
+// HTTPSource fetches URL with Client.
+type HTTPSource struct {
+	URL    string
+	Client *http.Client
+}
+
+// Open requests the stream; a non-2xx answer is an error.
+func (s HTTPSource) Open(ctx context.Context) (io.ReadCloser, string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	// Some stream servers refuse unknown clients. No Icy-MetaData header,
+	// so the server does not interleave metadata into the audio.
+	req.Header.Set("User-Agent", "Mozilla/5.0 (yamaha-np relay)")
+	resp, err := s.Client.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	if resp.StatusCode/100 != 2 {
+		resp.Body.Close()
+		return nil, "", fmt.Errorf("upstream answered %s", resp.Status)
+	}
+	return resp.Body, ContentType(resp.Header.Get("Content-Type")), nil
+}
+
 // Handler relays src to every client that requests Path. Each client gets its
-// own upstream connection. Events are logged as lines to log.
-func Handler(src string, c *http.Client, log io.Writer) http.Handler {
+// own Open of src. Events are logged as lines to log.
+func Handler(src Source, log io.Writer) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc(Path, func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(log, "relay: %s %s from %s\n", r.Method, r.URL.Path, r.RemoteAddr)
-		req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, src, nil)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadGateway)
-			return
-		}
-		// Some stream servers refuse unknown clients. No Icy-MetaData header,
-		// so the server does not interleave metadata into the audio.
-		req.Header.Set("User-Agent", "Mozilla/5.0 (yamaha-np relay)")
-		resp, err := c.Do(req)
+		body, ct, err := src.Open(r.Context())
 		if err != nil {
 			fmt.Fprintf(log, "relay: upstream: %v\n", err)
 			http.Error(w, "upstream: "+err.Error(), http.StatusBadGateway)
 			return
 		}
-		defer resp.Body.Close()
-		if resp.StatusCode/100 != 2 {
-			fmt.Fprintf(log, "relay: upstream answered %s\n", resp.Status)
-			http.Error(w, "upstream answered "+resp.Status, http.StatusBadGateway)
-			return
-		}
-		ct := ContentType(resp.Header.Get("Content-Type"))
+		defer body.Close()
 		if strings.Contains(ct, "aac") {
 			fmt.Fprintf(log, "relay: warning: upstream is %s; the receiver does not play AAC\n", ct)
 		}
@@ -70,7 +90,7 @@ func Handler(src string, c *http.Client, log io.Writer) http.Handler {
 		if err := buf.Flush(); err != nil || r.Method == http.MethodHead {
 			return
 		}
-		n, err := io.Copy(conn, resp.Body)
+		n, err := io.Copy(conn, body)
 		fmt.Fprintf(log, "relay: %s done after %d bytes (%v)\n", r.RemoteAddr, n, err)
 	})
 	return mux
